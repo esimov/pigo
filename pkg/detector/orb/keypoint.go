@@ -43,7 +43,7 @@ func (f *FAST) keypoints(level, threshold int) []Keypoint {
 				X:     x,
 				Y:     y,
 				Level: level,
-				Score: f.computScore(x, y),
+				Score: f.computeScore(x, y),
 			})
 		}
 	}
@@ -166,10 +166,10 @@ func (f *FAST) isCorner(x, y, threshold int) bool {
 	return false
 }
 
-// computScore computes the maximum threshold for which the point would still
+// computeScore computes the maximum threshold for which the point would still
 // satisfy the FAST-9 condition. We can efficiently approximate that score,
 // by examining every 9-pixel arc and taking the weakest contrast within the arc.
-func (f *FAST) computScore(x, y int) int {
+func (f *FAST) computeScore(x, y int) int {
 	center := int(f.Img.Pix[y*f.Img.Stride+x])
 	best := 0
 

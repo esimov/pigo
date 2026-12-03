@@ -43,6 +43,9 @@ type Correspondence struct {
 	Dst Point
 }
 
+// NewRANSAC instantiates the Random Sample Consensus model used to find the correspondences
+// between two different images, by sampling 4 randomly selected unique points and then
+// iteratively computing the homography estimation, which shows how closely related are these samples.
 func NewRANSAC(opts RANSACOptions, correspondences []Correspondence) (RANSACResult, bool) {
 	n := len(correspondences)
 	if n < hSize {
@@ -53,8 +56,9 @@ func NewRANSAC(opts RANSACOptions, correspondences []Correspondence) (RANSACResu
 		return RANSACResult{}, false
 	}
 
-	minInliers := max(opts.MinInliers, hSize)
+	var bestHomography Homography
 
+	minInliers := max(opts.MinInliers, hSize)
 	bestInliers := make([]int, 0, len(correspondences))
 	bestTotalError := math.Inf(1)
 
@@ -80,16 +84,13 @@ func NewRANSAC(opts RANSACOptions, correspondences []Correspondence) (RANSACResu
 			continue
 		}
 
-		inliers, totalError := findInliers(
-			correspondences,
-			homography,
-			opts.ReprojectionThreshold)
+		inliers, totalError := findInliers(correspondences, homography, opts.ReprojectionThreshold)
 
 		if len(inliers) > len(bestInliers) ||
-			(len(inliers) == len(bestInliers) &&
-				totalError < bestTotalError) {
+			(len(inliers) == len(bestInliers) && totalError < bestTotalError) {
 
-			bestInliers = inliers
+			bestHomography = homography
+			bestInliers = append(bestInliers[:0], inliers...)
 			bestTotalError = totalError
 		}
 	}
@@ -98,60 +99,10 @@ func NewRANSAC(opts RANSACOptions, correspondences []Correspondence) (RANSACResu
 		return RANSACResult{}, false
 	}
 
-	// Re-estimate the transformation from every inlier rather than keeping
-	// the model computed from only four random correspondences.
-	inlierCorrespondences := make([]Correspondence, len(bestInliers))
-
-	for i, index := range bestInliers {
-		inlierCorrespondences[i] = correspondences[index]
-	}
-
-	refinedHomography, ok := computeHomography(inlierCorrespondences)
-	if !ok {
-		return RANSACResult{}, false
-	}
-
-	// Re-evaluate the refined model because refinement can slightly change
-	// which correspondences fall inside the reprojection threshold.
-	refinedInliers, totalError := findInliers(correspondences, refinedHomography, opts.ReprojectionThreshold)
-
-	if len(refinedInliers) < minInliers {
-		return RANSACResult{}, false
-	}
-
-	sameIndices := func(a, b []int) bool {
-		if len(a) != len(b) {
-			return false
-		}
-
-		for i := range a {
-			if a[i] != b[i] {
-				return false
-			}
-		}
-
-		return true
-	}
-
-	// Perform one final fit if the refined inlier set changed.
-	if !sameIndices(bestInliers, refinedInliers) {
-		inlierCorrespondences = make([]Correspondence, hSize)
-
-		for i, index := range refinedInliers {
-			inlierCorrespondences[i] = correspondences[index]
-		}
-
-		finalHomography, ok := computeHomography(inlierCorrespondences)
-		if ok {
-			refinedHomography = finalHomography
-			refinedInliers, totalError = findInliers(correspondences, refinedHomography, opts.ReprojectionThreshold)
-		}
-	}
-
 	return RANSACResult{
-		Homography: refinedHomography,
-		Inliers:    refinedInliers,
-		MeanError:  math.Sqrt(totalError / float64(len(refinedInliers))),
+		Homography: bestHomography,
+		Inliers:    bestInliers,
+		MeanError:  math.Sqrt(bestTotalError / float64(len(bestInliers))),
 	}, true
 }
 

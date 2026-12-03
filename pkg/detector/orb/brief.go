@@ -3,7 +3,6 @@ package orb
 import (
 	"math"
 	"math/bits"
-	"math/rand"
 )
 
 const (
@@ -22,6 +21,69 @@ type BriefPoint struct {
 
 type BriefPair struct {
 	A, B BriefPoint
+}
+
+// bitPattern31 contains the exact 256 learned coordinate pairs from OpenCV's
+// bit_pattern_31_[256*4] table for a 31x31 patch size.
+var bitPattern31 = [256]BriefPair{
+	{BriefPoint{8, -3}, BriefPoint{9, 5}}, {BriefPoint{4, 2}, BriefPoint{7, -12}}, {BriefPoint{-11, 9}, BriefPoint{-8, 2}}, {BriefPoint{7, -12}, BriefPoint{12, -13}},
+	{BriefPoint{2, -13}, BriefPoint{2, 12}}, {BriefPoint{1, -7}, BriefPoint{1, 6}}, {BriefPoint{-2, -10}, BriefPoint{-2, -4}}, {BriefPoint{-13, -13}, BriefPoint{-11, -8}},
+	{BriefPoint{-13, -3}, BriefPoint{-12, -9}}, {BriefPoint{10, 4}, BriefPoint{11, 9}}, {BriefPoint{-13, -8}, BriefPoint{-8, -9}}, {BriefPoint{-11, 7}, BriefPoint{-9, 12}},
+	{BriefPoint{7, 7}, BriefPoint{12, 6}}, {BriefPoint{-4, -5}, BriefPoint{-3, 0}}, {BriefPoint{-13, 2}, BriefPoint{-12, -3}}, {BriefPoint{-9, 0}, BriefPoint{-7, 5}},
+	{BriefPoint{12, -6}, BriefPoint{12, -1}}, {BriefPoint{-3, 6}, BriefPoint{-2, 12}}, {BriefPoint{-6, -13}, BriefPoint{-4, -8}}, {BriefPoint{11, -13}, BriefPoint{12, -8}},
+	{BriefPoint{4, 7}, BriefPoint{5, 1}}, {BriefPoint{5, -3}, BriefPoint{10, -3}}, {BriefPoint{3, -7}, BriefPoint{6, 12}}, {BriefPoint{-8, -7}, BriefPoint{-6, -2}},
+	{BriefPoint{-2, 11}, BriefPoint{-1, -10}}, {BriefPoint{-13, 12}, BriefPoint{-8, 10}}, {BriefPoint{-7, 3}, BriefPoint{-5, -3}}, {BriefPoint{-4, 2}, BriefPoint{-3, 7}},
+	{BriefPoint{-10, -12}, BriefPoint{-6, 11}}, {BriefPoint{5, -12}, BriefPoint{6, -7}}, {BriefPoint{5, -6}, BriefPoint{7, -1}}, {BriefPoint{1, 0}, BriefPoint{4, -5}},
+	{BriefPoint{9, 11}, BriefPoint{11, -13}}, {BriefPoint{4, 7}, BriefPoint{4, 12}}, {BriefPoint{2, -1}, BriefPoint{4, 4}}, {BriefPoint{-4, -12}, BriefPoint{-2, 7}},
+	{BriefPoint{-8, -5}, BriefPoint{-7, -10}}, {BriefPoint{4, 11}, BriefPoint{9, 12}}, {BriefPoint{0, -8}, BriefPoint{1, -13}}, {BriefPoint{-13, -2}, BriefPoint{-8, 2}},
+	{BriefPoint{-3, -2}, BriefPoint{-2, 3}}, {BriefPoint{-6, 9}, BriefPoint{-4, -9}}, {BriefPoint{8, 12}, BriefPoint{10, 7}}, {BriefPoint{0, 9}, BriefPoint{1, 3}},
+	{BriefPoint{7, -5}, BriefPoint{11, -10}}, {BriefPoint{-13, -6}, BriefPoint{-11, 0}}, {BriefPoint{10, 7}, BriefPoint{12, 1}}, {BriefPoint{-6, -3}, BriefPoint{-6, 12}},
+	{BriefPoint{10, -9}, BriefPoint{12, -4}}, {BriefPoint{-13, 8}, BriefPoint{-8, -12}}, {BriefPoint{-13, 0}, BriefPoint{-8, -4}}, {BriefPoint{3, 3}, BriefPoint{7, 8}},
+	{BriefPoint{5, 7}, BriefPoint{10, -7}}, {BriefPoint{-1, 7}, BriefPoint{1, -12}}, {BriefPoint{3, -10}, BriefPoint{5, 6}}, {BriefPoint{2, -4}, BriefPoint{3, -10}},
+	{BriefPoint{-13, 0}, BriefPoint{-13, 5}}, {BriefPoint{-13, -7}, BriefPoint{-12, 12}}, {BriefPoint{-13, 3}, BriefPoint{-11, 8}}, {BriefPoint{-7, 12}, BriefPoint{-4, 7}},
+	{BriefPoint{6, -10}, BriefPoint{12, 8}}, {BriefPoint{-9, -1}, BriefPoint{-7, -6}}, {BriefPoint{-2, -5}, BriefPoint{0, 12}}, {BriefPoint{-12, 5}, BriefPoint{-7, 5}},
+	{BriefPoint{3, -10}, BriefPoint{8, -13}}, {BriefPoint{-7, -7}, BriefPoint{-4, 5}}, {BriefPoint{-3, -2}, BriefPoint{-1, -7}}, {BriefPoint{2, 9}, BriefPoint{5, -11}},
+	{BriefPoint{-11, -13}, BriefPoint{-5, -13}}, {BriefPoint{-1, 6}, BriefPoint{0, -1}}, {BriefPoint{5, -3}, BriefPoint{5, 2}}, {BriefPoint{-4, -13}, BriefPoint{-4, 12}},
+	{BriefPoint{-9, -6}, BriefPoint{-9, 6}}, {BriefPoint{-12, -10}, BriefPoint{-8, -4}}, {BriefPoint{10, 2}, BriefPoint{12, -3}}, {BriefPoint{7, 12}, BriefPoint{12, 12}},
+	{BriefPoint{-7, -13}, BriefPoint{-6, 5}}, {BriefPoint{-4, 9}, BriefPoint{-3, 4}}, {BriefPoint{7, -1}, BriefPoint{12, 2}}, {BriefPoint{-7, 6}, BriefPoint{-5, 1}},
+	{BriefPoint{-13, 11}, BriefPoint{-12, 5}}, {BriefPoint{-3, 7}, BriefPoint{-2, -6}}, {BriefPoint{7, -8}, BriefPoint{12, -7}}, {BriefPoint{-13, -7}, BriefPoint{-11, -12}},
+	{BriefPoint{1, -3}, BriefPoint{12, 12}}, {BriefPoint{2, -6}, BriefPoint{3, 0}}, {BriefPoint{-4, 3}, BriefPoint{-2, -13}}, {BriefPoint{-1, -13}, BriefPoint{1, 9}},
+	{BriefPoint{7, 1}, BriefPoint{8, -6}}, {BriefPoint{1, -1}, BriefPoint{3, 12}}, {BriefPoint{9, 1}, BriefPoint{12, 6}}, {BriefPoint{-1, -9}, BriefPoint{-1, 3}},
+	{BriefPoint{-13, -13}, BriefPoint{-10, 5}}, {BriefPoint{7, 7}, BriefPoint{10, 12}}, {BriefPoint{12, -5}, BriefPoint{12, 9}}, {BriefPoint{6, 3}, BriefPoint{7, 11}},
+	{BriefPoint{5, -13}, BriefPoint{6, 10}}, {BriefPoint{2, -12}, BriefPoint{2, 3}}, {BriefPoint{3, 8}, BriefPoint{4, -6}}, {BriefPoint{2, 6}, BriefPoint{12, -13}},
+	{BriefPoint{9, -12}, BriefPoint{10, 3}}, {BriefPoint{-8, 4}, BriefPoint{-7, 9}}, {BriefPoint{-11, 12}, BriefPoint{-4, -6}}, {BriefPoint{1, 12}, BriefPoint{2, -8}},
+	{BriefPoint{6, -9}, BriefPoint{7, -4}}, {BriefPoint{2, 3}, BriefPoint{3, -2}}, {BriefPoint{6, 3}, BriefPoint{11, 0}}, {BriefPoint{3, -3}, BriefPoint{8, -8}},
+	{BriefPoint{7, 8}, BriefPoint{9, 3}}, {BriefPoint{-11, -5}, BriefPoint{-6, -4}}, {BriefPoint{-10, 11}, BriefPoint{-5, 10}}, {BriefPoint{-5, -8}, BriefPoint{-3, 12}},
+	{BriefPoint{-10, 5}, BriefPoint{-9, 0}}, {BriefPoint{8, -1}, BriefPoint{12, -6}}, {BriefPoint{4, -6}, BriefPoint{6, -11}}, {BriefPoint{-10, 12}, BriefPoint{-8, 7}},
+	{BriefPoint{4, -2}, BriefPoint{6, 7}}, {BriefPoint{-2, 0}, BriefPoint{-2, 12}}, {BriefPoint{-5, -8}, BriefPoint{-5, 2}}, {BriefPoint{7, -6}, BriefPoint{10, 12}},
+	{BriefPoint{-9, -13}, BriefPoint{-8, -8}}, {BriefPoint{-5, -13}, BriefPoint{-5, -2}}, {BriefPoint{8, -8}, BriefPoint{9, -13}}, {BriefPoint{-9, -11}, BriefPoint{-9, 0}},
+	{BriefPoint{1, -8}, BriefPoint{1, -2}}, {BriefPoint{7, -4}, BriefPoint{9, 1}}, {BriefPoint{-2, 1}, BriefPoint{-1, -4}}, {BriefPoint{11, -6}, BriefPoint{12, -11}},
+	{BriefPoint{-12, -9}, BriefPoint{-6, 4}}, {BriefPoint{3, 7}, BriefPoint{7, 12}}, {BriefPoint{5, 5}, BriefPoint{10, 8}}, {BriefPoint{0, -4}, BriefPoint{2, 8}},
+	{BriefPoint{-9, 12}, BriefPoint{-5, -13}}, {BriefPoint{0, 7}, BriefPoint{2, 12}}, {BriefPoint{-1, 2}, BriefPoint{1, 7}}, {BriefPoint{5, 11}, BriefPoint{7, -9}},
+	{BriefPoint{3, 5}, BriefPoint{6, -8}}, {BriefPoint{-13, -4}, BriefPoint{-8, 9}}, {BriefPoint{-5, 9}, BriefPoint{-3, -3}}, {BriefPoint{-4, -7}, BriefPoint{-3, -12}},
+	{BriefPoint{6, 5}, BriefPoint{8, 0}}, {BriefPoint{-7, 6}, BriefPoint{-6, 12}}, {BriefPoint{-13, 6}, BriefPoint{-5, -2}}, {BriefPoint{1, -10}, BriefPoint{3, 10}},
+	{BriefPoint{4, 1}, BriefPoint{8, -4}}, {BriefPoint{-2, -2}, BriefPoint{2, -13}}, {BriefPoint{2, -12}, BriefPoint{12, 12}}, {BriefPoint{-2, -13}, BriefPoint{0, -6}},
+	{BriefPoint{4, 1}, BriefPoint{9, 3}}, {BriefPoint{-6, -10}, BriefPoint{-3, -5}}, {BriefPoint{-3, -13}, BriefPoint{-1, 1}}, {BriefPoint{7, 5}, BriefPoint{12, -11}},
+	{BriefPoint{4, -2}, BriefPoint{5, -7}}, {BriefPoint{-13, 9}, BriefPoint{-9, -5}}, {BriefPoint{7, 1}, BriefPoint{8, 6}}, {BriefPoint{7, -8}, BriefPoint{7, 6}},
+	{BriefPoint{-7, -4}, BriefPoint{-7, 1}}, {BriefPoint{-8, 11}, BriefPoint{-7, -8}}, {BriefPoint{-13, 6}, BriefPoint{-12, -8}}, {BriefPoint{2, 4}, BriefPoint{3, 9}},
+	{BriefPoint{10, -5}, BriefPoint{12, 3}}, {BriefPoint{-6, -5}, BriefPoint{-6, 7}}, {BriefPoint{8, -3}, BriefPoint{9, -8}}, {BriefPoint{2, -12}, BriefPoint{2, 8}},
+	{BriefPoint{-11, -2}, BriefPoint{-10, 3}}, {BriefPoint{-12, -13}, BriefPoint{-7, -9}}, {BriefPoint{-11, 0}, BriefPoint{-10, -5}}, {BriefPoint{5, -3}, BriefPoint{11, 8}},
+	{BriefPoint{-2, -13}, BriefPoint{-1, 12}}, {BriefPoint{-1, -8}, BriefPoint{0, 9}}, {BriefPoint{-13, -11}, BriefPoint{-12, -5}}, {BriefPoint{-10, -2}, BriefPoint{-10, 11}},
+	{BriefPoint{-3, 9}, BriefPoint{-2, -13}}, {BriefPoint{2, -3}, BriefPoint{3, 2}}, {BriefPoint{-9, -13}, BriefPoint{-4, 0}}, {BriefPoint{-4, 6}, BriefPoint{-3, -10}},
+	{BriefPoint{-4, 12}, BriefPoint{-2, -7}}, {BriefPoint{-6, -11}, BriefPoint{-4, 9}}, {BriefPoint{6, -3}, BriefPoint{6, 11}}, {BriefPoint{-13, 11}, BriefPoint{-5, 5}},
+	{BriefPoint{11, 11}, BriefPoint{12, 6}}, {BriefPoint{7, -5}, BriefPoint{12, -2}}, {BriefPoint{-1, 12}, BriefPoint{0, 7}}, {BriefPoint{-4, -8}, BriefPoint{-3, -2}},
+	{BriefPoint{-7, 1}, BriefPoint{-6, 7}}, {BriefPoint{-13, -12}, BriefPoint{-8, -13}}, {BriefPoint{-7, -2}, BriefPoint{-6, -8}}, {BriefPoint{-8, 5}, BriefPoint{-6, -9}},
+	{BriefPoint{-5, -1}, BriefPoint{-4, 5}}, {BriefPoint{-13, 7}, BriefPoint{-8, 10}}, {BriefPoint{1, 5}, BriefPoint{5, -13}}, {BriefPoint{1, 0}, BriefPoint{10, -13}},
+	{BriefPoint{9, 12}, BriefPoint{10, -1}}, {BriefPoint{5, -8}, BriefPoint{10, -9}}, {BriefPoint{-1, 11}, BriefPoint{1, -13}}, {BriefPoint{-9, -3}, BriefPoint{-6, 2}},
+	{BriefPoint{-1, -10}, BriefPoint{1, 12}}, {BriefPoint{-13, 1}, BriefPoint{-8, -10}}, {BriefPoint{8, -11}, BriefPoint{10, -6}}, {BriefPoint{2, -13}, BriefPoint{3, -6}},
+	{BriefPoint{7, -13}, BriefPoint{12, -9}}, {BriefPoint{-10, -10}, BriefPoint{-5, -7}}, {BriefPoint{-10, -8}, BriefPoint{-8, -13}}, {BriefPoint{4, -6}, BriefPoint{8, 5}},
+	{BriefPoint{3, 12}, BriefPoint{8, -13}}, {BriefPoint{-4, 2}, BriefPoint{-3, -3}}, {BriefPoint{5, -13}, BriefPoint{10, -12}}, {BriefPoint{4, -13}, BriefPoint{5, -1}},
+	{BriefPoint{-9, 9}, BriefPoint{-4, 3}}, {BriefPoint{0, 3}, BriefPoint{3, -9}}, {BriefPoint{-12, 1}, BriefPoint{-6, 1}}, {BriefPoint{3, 2}, BriefPoint{4, -8}},
+	{BriefPoint{-10, -10}, BriefPoint{-10, 9}}, {BriefPoint{8, -13}, BriefPoint{12, 12}}, {BriefPoint{-8, -12}, BriefPoint{-6, -5}}, {BriefPoint{2, 2}, BriefPoint{3, 7}},
+	{BriefPoint{10, 6}, BriefPoint{11, -8}}, {BriefPoint{6, 8}, BriefPoint{8, -12}}, {BriefPoint{-7, 10}, BriefPoint{-6, 5}}, {BriefPoint{-3, -9}, BriefPoint{-3, 9}},
+	{BriefPoint{-1, -13}, BriefPoint{-1, 5}}, {BriefPoint{-3, -7}, BriefPoint{-3, 4}}, {BriefPoint{-8, -2}, BriefPoint{-8, 3}}, {BriefPoint{4, 2}, BriefPoint{12, 12}},
+	{BriefPoint{2, -5}, BriefPoint{3, 11}}, {BriefPoint{6, -9}, BriefPoint{11, -13}}, {BriefPoint{3, -1}, BriefPoint{7, 12}}, {BriefPoint{11, -1}, BriefPoint{12, 4}},
+	{BriefPoint{-3, 0}, BriefPoint{-3, 6}}, {BriefPoint{4, -11}, BriefPoint{4, 12}}, {BriefPoint{2, -4}, BriefPoint{2, 1}}, {BriefPoint{-10, -6}, BriefPoint{-8, 1}},
 }
 
 // Descriptor is an array of uint64s, with the total capacity equal to descriptorLength / 64 = 4.
@@ -44,39 +106,7 @@ func (desc *Descriptor) hammingDistance(other Descriptor) int {
 // generateBriefPattern generates a deterministic Gaussian-distributed 256-pair pattern
 // clipped to the [-15, 15] patch radius.
 func (f *FAST) generateBriefPattern() []BriefPair {
-	pattern := make([]BriefPair, descriptorLength)
-
-	rng := rand.New(rand.NewSource(42))
-	sigma := float64(patchRadius) / 2.5
-
-	clampOffset := func(v float64) int {
-		iv := int(math.Round(v))
-		if iv < -patchRadius {
-			return -patchRadius
-		}
-		if iv > patchRadius {
-			return patchRadius
-		}
-		return iv
-	}
-
-	for d := range descriptorLength {
-		pointA := BriefPoint{
-			X: clampOffset(rng.NormFloat64() * sigma),
-			Y: clampOffset(rng.NormFloat64() * sigma),
-		}
-		pointB := BriefPoint{
-			X: clampOffset(rng.NormFloat64() * sigma),
-			Y: clampOffset(rng.NormFloat64() * sigma),
-		}
-
-		pattern[d] = BriefPair{
-			A: pointA,
-			B: pointB,
-		}
-	}
-
-	return pattern
+	return bitPattern31[:]
 }
 
 // Match represents a correspondence between a keypoint in Image A and Image B.

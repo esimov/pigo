@@ -66,23 +66,30 @@ func main() {
 		)
 	}
 
-	forward := orb.MatchDescriptors(query, train, 112)
-	reverse := orb.MatchDescriptors(train, query, 112)
+	forward := orb.MatchDescriptors(query, train, 96)
+	reverse := orb.MatchDescriptors(train, query, 96)
 
 	matches := orb.CrossCheckMatches(forward, reverse)
 
 	correspondences := orb.BuildCorrespondences(queryFAST.Features, trainFAST.Features, matches, 1.2)
 
-	if result, ok := orb.NewRANSAC(
+	result, ok := orb.NewRANSAC(
 		orb.RANSACOptions{
 			Iterations:            1000,
-			ReprojectionThreshold: 3.0,
+			ReprojectionThreshold: 5.0,
 			MinInliers:            5,
 		},
 		correspondences,
-	); ok {
-		fmt.Println(result)
+	)
+
+	fmt.Printf("RANSAC ok=%v\n", ok)
+
+	if !ok {
+		fmt.Println("RANSAC failed")
+		return
 	}
+
+	fmt.Printf("Result:%+v\n", result)
 
 	fmt.Println("query keypoints:", len(queryFAST.Keypoints))
 	fmt.Println("train keypoints:", len(trainFAST.Keypoints))

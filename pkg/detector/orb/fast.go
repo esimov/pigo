@@ -3,7 +3,6 @@ package orb
 import (
 	"errors"
 	"image"
-	"log"
 	"math"
 )
 
@@ -22,40 +21,61 @@ type Options struct {
 }
 
 func ComputeFAST(src *image.Gray, opts Options) (*FAST, error) {
-	fast := &FAST{Img: src, options: opts}
+	fast := &FAST{
+		Img:     src,
+		options: opts,
+	}
 
 	pyramid, err := fast.BuildPyramid(src)
 	if err != nil {
-		log.Fatal(err)
-	}
-
-	fast.options.PyramidLevels = max(len(pyramid.Levels), opts.PyramidLevels)
-	budgets := fast.computeFeatureBudgets()
-	var keypoints = make([]Keypoint, 0)
-
-	for level := range pyramid.Levels {
-		kps := fast.keypoints(level, 20)
-		kps = fast.distributeKeypoints(kps, budgets[level], opts.CellSize)
-
-		keypoints = append(keypoints, kps...)
-	}
-
-	pattern := fast.generateBriefPattern()
-	keypoints = fast.filterDescriptorBorder(keypoints, pattern)
-
-	for i := range keypoints {
-		fast.computeOrientation(&keypoints[i], patchRadius)
-	}
-
-	levelFeatures, err := fast.computeDescriptors(keypoints, pattern)
-	if err != nil {
 		return nil, err
+	}
+
+	fast.options.PyramidLevels = len(pyramid.Levels)
+	budgets := fast.computeFeatureBudgets()
+	pattern := fast.generateBriefPattern()
+
+	features := make([]Feature, 0)
+	keypoints := make([]Keypoint, 0)
+
+	for level, pyramidLevel := range pyramid.Levels {
+		levelFAST := &FAST{
+			Img:     pyramidLevel.Image,
+			options: fast.options,
+		}
+
+		kps := levelFAST.keypoints(0, 20)
+		kps = levelFAST.distributeKeypoints(kps, budgets[level], opts.CellSize)
+		kps = levelFAST.filterDescriptorBorder(kps, pattern)
+
+		for i := range kps {
+			levelFAST.computeOrientation(&kps[i], patchRadius)
+		}
+
+		levelFeatures, err := levelFAST.computeDescriptors(kps, pattern)
+		if err != nil {
+			return nil, err
+		}
+
+		for i := range levelFeatures {
+			kp := &levelFeatures[i].Keypoint
+
+			kp.Level = level
+
+			// Descriptor sampling is finished. Convert only the stored
+			// keypoint position back to original-image coordinates.
+			kp.X = int(math.Round(float64(kp.X) * pyramidLevel.Scale))
+			kp.Y = int(math.Round(float64(kp.Y) * pyramidLevel.Scale))
+
+			keypoints = append(keypoints, *kp)
+			features = append(features, levelFeatures[i])
+		}
 	}
 
 	return &FAST{
 		Img:       src,
 		Keypoints: keypoints,
-		Features:  levelFeatures,
+		Features:  features,
 		options:   opts,
 	}, nil
 }
