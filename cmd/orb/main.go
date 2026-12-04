@@ -7,6 +7,7 @@ import (
 	_ "image/jpeg"
 	_ "image/png"
 	"os"
+	"time"
 
 	"github.com/esimov/pigo/pkg/detector/orb"
 )
@@ -46,6 +47,7 @@ func main() {
 		ScaleFactor:   1.2,
 		CellSize:      32,
 	}
+	now := time.Now()
 	queryFAST, _ := orb.ComputeFAST(queryImg, opts)
 	trainFAST, _ := orb.ComputeFAST(trainImg, opts)
 
@@ -81,6 +83,9 @@ func main() {
 		},
 		correspondences,
 	)
+
+	duration := time.Since(now)
+	fmt.Println("Duration:", duration.Seconds())
 
 	fmt.Printf("RANSAC ok=%v\n", ok)
 
