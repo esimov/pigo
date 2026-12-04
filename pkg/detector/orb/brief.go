@@ -103,12 +103,6 @@ func (desc *Descriptor) hammingDistance(other Descriptor) int {
 	return distance
 }
 
-// generateBriefPattern generates a deterministic Gaussian-distributed 256-pair pattern
-// clipped to the [-15, 15] patch radius.
-func (f *FAST) generateBriefPattern() []BriefPair {
-	return bitPattern31[:]
-}
-
 // Match represents a correspondence between a keypoint in Image A and Image B.
 type Match struct {
 	QueryIdx int // source image index
@@ -137,6 +131,7 @@ func MatchDescriptors(query, train []Descriptor, maxDist int) []Match {
 
 	for idx, q := range query {
 		bestDist := math.MaxInt
+		secondBestDist := math.MaxInt
 		bestTrainIdx := -1
 
 		// Compare the query descriptor against every descriptor from the train descriptors.
@@ -144,13 +139,21 @@ func MatchDescriptors(query, train []Descriptor, maxDist int) []Match {
 			dist := q.hammingDistance(t)
 
 			if dist < bestDist {
+				secondBestDist = bestDist
 				bestDist = dist
 				bestTrainIdx = j
+			} else if dist < secondBestDist {
+				secondBestDist = dist
 			}
 		}
 
-		// Filter 1: Reject matches with too many differing bits (typically maxDist = 50..64)
+		// Reject weak matches
 		if bestTrainIdx == -1 || bestDist > maxDist {
+			continue
+		}
+
+		// Lowe's ratio test (0.75–0.8 is typical for ORB)
+		if secondBestDist != math.MaxInt && float64(bestDist)/float64(secondBestDist) > 0.85 {
 			continue
 		}
 
@@ -193,24 +196,21 @@ func CrossCheckMatches(forward, reverse []Match) []Match {
 // to know anything about pyramid levels, ORB descriptors, or Match.
 // RANSAC must operate in a single coordinate system, so both reference
 // and scene keypoints must be converted to original-image coordinates.
-func BuildCorrespondences(query, train []Feature, matches []Match, scaleFactor float64) []Correspondence {
+func BuildCorrespondences(query, train []Feature, matches []Match) []Correspondence {
 	points := make([]Correspondence, 0, len(matches))
 
 	for _, match := range matches {
 		query := query[match.QueryIdx].Keypoint
 		train := train[match.TrainIdx].Keypoint
 
-		qScale := math.Pow(scaleFactor, float64(query.Level))
-		tScale := math.Pow(scaleFactor, float64(train.Level))
-
 		points = append(points, Correspondence{
 			Src: Point{
-				X: float64(query.X) * qScale,
-				Y: float64(query.Y) * qScale,
+				X: float64(query.X),
+				Y: float64(query.Y),
 			},
 			Dst: Point{
-				X: float64(train.X) * tScale,
-				Y: float64(train.Y) * tScale,
+				X: float64(train.X),
+				Y: float64(train.Y),
 			},
 		})
 	}

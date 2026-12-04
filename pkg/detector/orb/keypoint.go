@@ -129,6 +129,33 @@ func (f *FAST) distributeKeypoints(keypoints []Keypoint, limit int, cellSize int
 	return append(selected, remaining[:needed]...)
 }
 
+// filterDescriptorBorder filters the keypoints based on their radius.
+// Since FAST needs only 3x3 pixel border, but ORB orientation operates
+// with a radius of 15, this introduces an important constraint:
+// the keypoints with smaller border radius are filtered out.
+func (f *FAST) filterDescriptorBorder(keypoints []Keypoint, pattern []BriefPair) []Keypoint {
+	bounds := f.Img.Bounds()
+	width, height := bounds.Dx(), bounds.Dy()
+	if width <= 0 || height <= 0 {
+		return nil
+	}
+
+	filtered := make([]Keypoint, 0)
+
+	border := borderDescriptor(pattern)
+
+	for _, kp := range keypoints {
+		if kp.X < border || kp.X >= width-border ||
+			kp.Y < border || kp.Y >= height-border {
+			continue
+		}
+
+		filtered = append(filtered, kp)
+	}
+
+	return filtered
+}
+
 // isCorner detects if the pixels around the center of the sampled candidate pixel forms a circle.
 func (f *FAST) isCorner(x, y, threshold int) bool {
 	center := int(f.Img.Pix[y*f.Img.Stride+x])

@@ -40,7 +40,8 @@ func (f *FAST) BuildPyramid(src *image.Gray) (*Pyramid, error) {
 		Scale: 1.0,
 	})
 
-	for level := range f.options.PyramidLevels {
+	// Construct the subsequent pyramid levels from level 1, since the first level corresponds to the original image.
+	for level := 1; level < f.options.PyramidLevels; level++ {
 		scale := math.Pow(f.options.ScaleFactor, float64(level))
 		dstW := int(math.Round(float64(srcW) / scale))
 		dstH := int(math.Round(float64(srcH) / scale))

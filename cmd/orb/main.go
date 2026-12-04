@@ -66,12 +66,12 @@ func main() {
 		)
 	}
 
-	forward := orb.MatchDescriptors(query, train, 96)
-	reverse := orb.MatchDescriptors(train, query, 96)
+	forward := orb.MatchDescriptors(query, train, 64)
+	reverse := orb.MatchDescriptors(train, query, 64)
 
 	matches := orb.CrossCheckMatches(forward, reverse)
 
-	correspondences := orb.BuildCorrespondences(queryFAST.Features, trainFAST.Features, matches, 1.2)
+	correspondences := orb.BuildCorrespondences(queryFAST.Features, trainFAST.Features, matches)
 
 	result, ok := orb.NewRANSAC(
 		orb.RANSACOptions{
@@ -101,4 +101,5 @@ func main() {
 	fmt.Println("reverse matches:", len(reverse))
 	fmt.Println("cross-check matches:", len(matches))
 	fmt.Println("correspondences:", len(correspondences))
+	fmt.Println("inliers: ", len(result.Inliers))
 }

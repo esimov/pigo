@@ -33,10 +33,9 @@ func ComputeFAST(src *image.Gray, opts Options) (*FAST, error) {
 
 	fast.options.PyramidLevels = len(pyramid.Levels)
 	budgets := fast.computeFeatureBudgets()
-	pattern := fast.generateBriefPattern()
 
 	features := make([]Feature, 0)
-	keypoints := make([]Keypoint, 0)
+	finalKeypoints := make([]Keypoint, 0)
 
 	for level, pyramidLevel := range pyramid.Levels {
 		levelFAST := &FAST{
@@ -44,15 +43,16 @@ func ComputeFAST(src *image.Gray, opts Options) (*FAST, error) {
 			options: fast.options,
 		}
 
-		kps := levelFAST.keypoints(0, 20)
-		kps = levelFAST.distributeKeypoints(kps, budgets[level], opts.CellSize)
-		kps = levelFAST.filterDescriptorBorder(kps, pattern)
+		// Perform the key detection and description on pyramid level.
+		keypoints := levelFAST.keypoints(0, 20)
+		keypoints = levelFAST.distributeKeypoints(keypoints, budgets[level], opts.CellSize)
+		keypoints = levelFAST.filterDescriptorBorder(keypoints, bitPattern31[:])
 
-		for i := range kps {
-			levelFAST.computeOrientation(&kps[i], patchRadius)
+		for i := range keypoints {
+			levelFAST.computeOrientation(&keypoints[i], patchRadius)
 		}
 
-		levelFeatures, err := levelFAST.computeDescriptors(kps, pattern)
+		levelFeatures, err := levelFAST.computeDescriptors(keypoints, bitPattern31[:])
 		if err != nil {
 			return nil, err
 		}
@@ -62,19 +62,18 @@ func ComputeFAST(src *image.Gray, opts Options) (*FAST, error) {
 
 			kp.Level = level
 
-			// Descriptor sampling is finished. Convert only the stored
-			// keypoint position back to original-image coordinates.
+			// Convert the keypoint position back to original image coordinates.
 			kp.X = int(math.Round(float64(kp.X) * pyramidLevel.Scale))
 			kp.Y = int(math.Round(float64(kp.Y) * pyramidLevel.Scale))
 
-			keypoints = append(keypoints, *kp)
+			finalKeypoints = append(finalKeypoints, *kp)
 			features = append(features, levelFeatures[i])
 		}
 	}
 
 	return &FAST{
 		Img:       src,
-		Keypoints: keypoints,
+		Keypoints: finalKeypoints,
 		Features:  features,
 		options:   opts,
 	}, nil
@@ -108,35 +107,6 @@ func (f *FAST) computeFeatureBudgets() []int {
 	budgets[f.options.PyramidLevels-1] = max(f.options.MaxFeatures-sumFeatures, 0)
 
 	return budgets
-}
-
-// filterDescriptorBorder filters the keypoints based on their radius.
-// Since FAST needs only 3x3 pixel border, but ORB orientation operates
-// with a radius of 15, this introduces an important constraint:
-// the keypoints with smaller border radius are filtered out.
-func (f *FAST) filterDescriptorBorder(keypoints []Keypoint, pattern []BriefPair) []Keypoint {
-	bounds := f.Img.Bounds()
-	width, height := bounds.Dx(), bounds.Dy()
-	if width <= 0 || height <= 0 {
-		return nil
-	}
-
-	filtered := make([]Keypoint, 0)
-
-	border := borderDescriptor(pattern)
-
-	for _, kp := range keypoints {
-		if kp.X < border ||
-			kp.X >= width-border ||
-			kp.Y < border ||
-			kp.Y >= height-border {
-			continue
-		}
-
-		filtered = append(filtered, kp)
-	}
-
-	return filtered
 }
 
 func (f *FAST) computeDescriptors(keypoints []Keypoint, pattern []BriefPair) ([]Feature, error) {
@@ -185,7 +155,7 @@ func (f *FAST) computeDescriptor(kp Keypoint, pattern []BriefPair) (Descriptor, 
 		i2 := f.Img.Pix[(kp.Y+ry2)*f.Img.Stride+(kp.X+rx2)]
 
 		if i1 < i2 {
-			// Activate the bit i in the 4 64 bytes length descriptor,
+			// Activate the bit i in the 4*64 bytes length descriptor,
 			// while leaving the other 63 bits untouched.
 			descriptor[i>>6] |= 1 << (uint(i) & 63)
 		}
