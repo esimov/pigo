@@ -109,9 +109,9 @@ func NewRANSAC(opts RANSACOptions, correspondences []Correspondence) (RANSACResu
 // Homography represents a 3x3 projective transformation matrix.
 type Homography [3][3]float64
 
-// transform applies the homography transformation to a point.
+// Transform applies the homography transformation to a point.
 // It maps a point (x, y) from Image A into Image B using H matrix.
-func (h Homography) transform(p Point) (Point, bool) {
+func (h Homography) Transform(p Point) (Point, bool) {
 	w := h[2][0]*p.X + h[2][1]*p.Y + h[2][2]
 
 	if math.Abs(w) < numericalEpsilon {
@@ -437,7 +437,7 @@ func findInliers(correspondences []Correspondence, homography Homography, thresh
 	totalError := 0.0
 
 	for i, correspondence := range correspondences {
-		projected, ok := homography.transform(correspondence.Src)
+		projected, ok := homography.Transform(correspondence.Src)
 		if !ok {
 			continue
 		}

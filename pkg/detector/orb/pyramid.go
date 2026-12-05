@@ -47,7 +47,7 @@ func (f *FAST) BuildPyramid(src *image.Gray) (*Pyramid, error) {
 		dstH := int(math.Round(float64(srcH) / scale))
 
 		// Stop early if the image becomes too small for feature patches (e.g., 31x31)
-		if dstW < 32 || dstH < 32 {
+		if dstW < f.options.CellSize || dstH < f.options.CellSize {
 			break
 		}
 
