@@ -20,19 +20,60 @@ type Options struct {
 	CellSize      int
 }
 
-func ComputeFAST(src *image.Gray, opts Options) (*FAST, error) {
-	fast := &FAST{
-		Img:     src,
+// NewFAST creates the FAST constructor with the normalized parameters.
+func NewFAST(opts Options) *FAST {
+	normalizeOptions(&opts)
+
+	return &FAST{
 		options: opts,
 	}
+}
 
-	pyramid, err := fast.BuildPyramid(src)
+func DefaultOptions() Options {
+	return Options{
+		PyramidLevels: 8,
+		MaxFeatures:   500,
+		ScaleFactor:   1.4,
+		CellSize:      32,
+	}
+}
+
+func normalizeOptions(opts *Options) {
+	defaultOpts := DefaultOptions()
+
+	if opts.PyramidLevels <= 1 {
+		opts.PyramidLevels = defaultOpts.PyramidLevels
+	}
+
+	if opts.MaxFeatures <= 1 {
+		opts.MaxFeatures = defaultOpts.MaxFeatures
+	}
+
+	if opts.ScaleFactor < 1.0 {
+		opts.ScaleFactor = defaultOpts.ScaleFactor
+	}
+
+	if opts.CellSize <= 1 {
+		opts.CellSize = defaultOpts.CellSize
+	}
+}
+
+// Compute does the following things:
+//  1. based on the source image it computes the pyramid levels using a bilinear resize method.
+//  2. performs the FAST key detection and description on each pyramid level using a 16-pixel
+//     Bresenham ring around the center pixel candidate.
+//  3. distributes the key points across the pyramid levels.
+//  4. after computing the keypoints orientation, runs a 256-bit rotated BRIEF descriptor over
+//     a keypoint at (cx, cy) to detect the level features.
+func (f *FAST) Compute(src *image.Gray) (*FAST, error) {
+	f.Img = src
+
+	pyramid, err := f.BuildPyramid(src)
 	if err != nil {
 		return nil, err
 	}
 
-	fast.options.PyramidLevels = len(pyramid.Levels)
-	budgets := fast.computeFeatureBudgets()
+	budgets := f.computeFeatureBudgets()
 
 	features := make([]Feature, 0)
 	finalKeypoints := make([]Keypoint, 0)
@@ -40,12 +81,12 @@ func ComputeFAST(src *image.Gray, opts Options) (*FAST, error) {
 	for level, pyramidLevel := range pyramid.Levels {
 		levelFAST := &FAST{
 			Img:     pyramidLevel.Image,
-			options: fast.options,
+			options: f.options,
 		}
 
 		// Perform the key detection and description on pyramid level.
 		keypoints := levelFAST.keypoints(0, 20)
-		keypoints = levelFAST.distributeKeypoints(keypoints, budgets[level], opts.CellSize)
+		keypoints = levelFAST.distributeKeypoints(keypoints, budgets[level], f.options.CellSize)
 		keypoints = levelFAST.filterDescriptorBorder(keypoints, bitPattern31[:])
 
 		for i := range keypoints {
@@ -75,7 +116,6 @@ func ComputeFAST(src *image.Gray, opts Options) (*FAST, error) {
 		Img:       src,
 		Keypoints: finalKeypoints,
 		Features:  features,
-		options:   opts,
 	}, nil
 }
 

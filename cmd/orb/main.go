@@ -44,42 +44,25 @@ func main() {
 	trainImg := image.NewGray(img2.Bounds())
 	draw.Draw(trainImg, trainImg.Bounds(), img2, img2.Bounds().Min, draw.Src)
 
-	opts := orb.Options{
-		PyramidLevels: 8,
-		MaxFeatures:   500,
-		ScaleFactor:   1.4,
-		CellSize:      32,
-	}
 	now := time.Now()
-	queryFAST, _ := orb.ComputeFAST(queryImg, opts)
-	trainFAST, _ := orb.ComputeFAST(trainImg, opts)
+
+	fast := orb.NewFAST(orb.DefaultOptions())
+
+	queryFAST, _ := fast.Compute(queryImg)
+	trainFAST, _ := fast.Compute(trainImg)
 
 	query := queryFAST.Descriptors()
 	train := trainFAST.Descriptors()
 
-	for _, maxDist := range []int{64, 80, 96, 112, 128} {
-		forward := orb.MatchDescriptors(query, train, maxDist)
-		reverse := orb.MatchDescriptors(train, query, maxDist)
-		checked := orb.CrossCheckMatches(forward, reverse)
-
-		fmt.Printf(
-			"maxDist=%d forward=%d reverse=%d crossCheck=%d\n",
-			maxDist,
-			len(forward),
-			len(reverse),
-			len(checked),
-		)
-	}
-
 	forward := orb.MatchDescriptors(query, train, 64)
 	reverse := orb.MatchDescriptors(train, query, 64)
 
-	matches := orb.CrossCheckMatches(forward, reverse)
+	matches := orb.CrossCheckMatch(forward, reverse)
 
 	correspondences := orb.BuildCorrespondences(queryFAST.Features, trainFAST.Features, matches)
 
-	result, ok := orb.NewRANSAC(
-		orb.RANSACOptions{
+	result, ok := orb.ComputeHomography(
+		orb.HomographyOptions{
 			Iterations:            1000,
 			ReprojectionThreshold: 5.0,
 			MinInliers:            5,
@@ -108,8 +91,8 @@ func main() {
 	duration := time.Since(now)
 	fmt.Println("Duration:", duration.Seconds())
 
-	if h, ok := NormalizeHomography(result.Homography); ok {
-		err = drawMatches(queryImg, trainImg, queryFAST.Keypoints, trainFAST.Keypoints, matches, h, "out.png")
+	if h, ok := normalizeHomography(result.Homography); ok {
+		err = drawMatches(img1, img2, queryFAST.Keypoints, trainFAST.Keypoints, matches, h, "out.png")
 		if err != nil {
 			panic(err)
 		}
@@ -117,7 +100,7 @@ func main() {
 }
 
 func drawMatches(
-	queryImg, trainImg *image.Gray,
+	queryImg, trainImg image.Image,
 	queryKps, trainKps []orb.Keypoint,
 	matches []orb.Match,
 	h orb.Homography,
@@ -134,51 +117,40 @@ func drawMatches(
 
 	offset := qBounds.Dx()
 
-	// Draw matches (green lines)
-	green := color.RGBA{0, 255, 0, 255}
-	for _, m := range matches {
+	for idx, m := range matches {
+		color := matchColorFromIndex(idx)
 		q := queryKps[m.QueryIdx]
 		t := trainKps[m.TrainIdx]
 		drawLine(canvas,
 			image.Pt(q.X, q.Y),
 			image.Pt(t.X+offset, t.Y),
-			green)
+			2,
+			color)
+		drawCircle(canvas, image.Pt(q.X, q.Y), 4, color)
+		drawCircle(canvas, image.Pt(t.X+offset, t.Y), 4, color)
 	}
 
-	// Project the four corners of the query image
-	corners := []orb.Point{
-		{0, 0},
-		{float64(qBounds.Dx() - 1), 0},
-		{float64(qBounds.Dx() - 1), float64(qBounds.Dy() - 1)},
-		{0, float64(qBounds.Dy() - 1)},
-	}
-
-	projected := make([]image.Point, 4)
-	for i, c := range corners {
-		p, ok := h.Transform(c)
-		if !ok {
-			return fmt.Errorf("corner %d projected to infinity", i)
-		}
-		projected[i] = image.Pt(int(math.Round(p.X))+offset, int(math.Round(p.Y)))
+	projected, err := transformCorners(h, queryImg, offset)
+	if err != nil {
+		return fmt.Errorf("corner transformation error: %w", err)
 	}
 
 	// Draw the projected quadrilateral (red)
 	red := color.RGBA{255, 0, 0, 255}
 	for i := 0; i < 4; i++ {
-		drawLine(canvas, projected[i], projected[(i+1)%4], red)
+		drawLine(canvas, projected[i], projected[(i+1)%4], 4, red)
 	}
 
-	// Save
 	f, err := os.Create(outPath)
 	if err != nil {
 		return err
 	}
 	defer f.Close()
+
 	return png.Encode(f, canvas)
 }
 
-func NormalizeHomography(h orb.Homography) (orb.Homography, bool) {
-	// Prefer H[2][2] == 1
+func normalizeHomography(h orb.Homography) (orb.Homography, bool) {
 	scale := h[2][2]
 	if math.Abs(scale) < 1e-10 {
 		// Fall back to the largest absolute value in the matrix
@@ -204,36 +176,116 @@ func NormalizeHomography(h orb.Homography) (orb.Homography, bool) {
 	return out, true
 }
 
-// Simple Bresenham line drawer
-func drawLine(img *image.RGBA, a, b image.Point, c color.Color) {
-	dx := abs(b.X - a.X)
-	dy := abs(b.Y - a.Y)
-	sx, sy := 1, 1
-	if a.X > b.X {
-		sx = -1
-	}
-	if a.Y > b.Y {
-		sy = -1
-	}
-	err := dx - dy
+func transformCorners(h orb.Homography, queryImg image.Image, offset int) ([]image.Point, error) {
+	width, height := queryImg.Bounds().Dx(), queryImg.Bounds().Dy()
 
-	for {
-		if image.Pt(a.X, a.Y).In(img.Bounds()) {
-			img.Set(a.X, a.Y, c)
+	// Project the four corners of the query image
+	corners := []orb.Point{
+		{X: 0, Y: 0},
+		{X: float64(width - 1), Y: 0},
+		{X: float64(width - 1), Y: float64(height - 1)},
+		{X: 0, Y: float64(height - 1)},
+	}
+
+	projected := make([]image.Point, 4)
+	for i, c := range corners {
+		p, ok := h.Transform(c)
+		if !ok {
+			return nil, fmt.Errorf("corner %d projected to infinity", i)
 		}
-		if a.X == b.X && a.Y == b.Y {
-			break
+		projected[i] = image.Pt(int(math.Round(p.X))+offset, int(math.Round(p.Y)))
+	}
+
+	return projected, nil
+}
+
+// Simple Bresenham line drawer with variable width.
+func drawLine(img *image.RGBA, a, b image.Point, width int, c color.Color) {
+	if width < 1 {
+		width = 1
+	}
+
+	// Direction vector
+	dx := float64(b.X - a.X)
+	dy := float64(b.Y - a.Y)
+	length := math.Hypot(dx, dy)
+
+	// Unit perpendicular vector
+	px := -dy / length
+	py := dx / length
+
+	half := float64(width-1) / 2.0
+
+	// Draw width parallel lines
+	for i := 0; i < width; i++ {
+		offset := float64(i) - half
+		ox := int(math.Round(px * offset))
+		oy := int(math.Round(py * offset))
+
+		p1 := image.Pt(a.X+ox, a.Y+oy)
+		p2 := image.Pt(b.X+ox, b.Y+oy)
+
+		dx := abs(p2.X - p1.X)
+		dy := abs(p2.Y - p1.Y)
+		sx, sy := 1, 1
+		if p1.X > p2.X {
+			sx = -1
 		}
-		e2 := 2 * err
-		if e2 > -dy {
-			err -= dy
-			a.X += sx
+		if p1.Y > p2.Y {
+			sy = -1
 		}
-		if e2 < dx {
-			err += dx
-			a.Y += sy
+		err := dx - dy
+
+		for {
+			if p1.In(img.Bounds()) {
+				img.Set(p1.X, p1.Y, c)
+			}
+
+			if p1.X == p2.X && p1.Y == p2.Y {
+				break
+			}
+			e2 := 2 * err
+			if e2 > -dy {
+				err -= dy
+				p1.X += sx
+			}
+			if e2 < dx {
+				err += dx
+				p1.Y += sy
+			}
 		}
 	}
+}
+
+func drawCircle(img *image.RGBA, p image.Point, r int, c color.Color) {
+	rSquare := r * r
+
+	for dx := -r; dx < r; dx++ {
+		for dy := -r; dy < r; dy++ {
+			squareDist := dx*dx + dy*dy
+			if squareDist <= rSquare && image.Pt(p.X, p.Y).In(img.Bounds()) {
+				img.Set(p.X+dx, p.Y+dy, c)
+			}
+		}
+	}
+}
+
+// matchColorFromIndex reproduces OpenCV’s default per-match coloring.
+// OpenCV uses a simple hash of the match index into RGB.
+func matchColorFromIndex(idx int) color.RGBA {
+	// Same idea as OpenCV’s internal coloring (deterministic, well-spread hues)
+	h := uint32(idx * 2654435761)
+	r := uint8(h & 0xFF)
+	g := uint8((h >> 8) & 0xFF)
+	b := uint8((h >> 16) & 0xFF)
+
+	// Avoid very dark colors (OpenCV does a similar clamp)
+	if r < 60 && g < 60 && b < 60 {
+		r += 100
+		g += 100
+		b += 100
+	}
+	return color.RGBA{r, g, b, 255}
 }
 
 func abs(x int) int {

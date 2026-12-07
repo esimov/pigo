@@ -11,8 +11,8 @@ const (
 	numericalEpsilon = 1e-10
 )
 
-// RANSACOptions controls homography estimation.
-type RANSACOptions struct {
+// HomographyOptions controls the homography estimation parameters.
+type HomographyOptions struct {
 	// Iterations is the maximum number of random samples.
 	Iterations int
 
@@ -24,8 +24,8 @@ type RANSACOptions struct {
 	MinInliers int
 }
 
-// RANSACResult contains the refined homography and its supporting matches.
-type RANSACResult struct {
+// HomographyResult contains the refined homography and its supporting matches.
+type HomographyResult struct {
 	Homography Homography
 	Inliers    []int
 	MeanError  float64
@@ -43,17 +43,17 @@ type Correspondence struct {
 	Dst Point
 }
 
-// NewRANSAC instantiates the Random Sample Consensus model used to find the correspondences
-// between two different images, by sampling 4 randomly selected unique points and then
-// iteratively computing the homography estimation, which shows how closely related are these samples.
-func NewRANSAC(opts RANSACOptions, correspondences []Correspondence) (RANSACResult, bool) {
+// ComputeHomography runs the Random Sample Consensus model over the computed correspondence points
+// of the query and the training image, by sampling 4 randomly selected unique points, and then
+// iteratively calculates the homography estimation, which shows how closely related are these points.
+func ComputeHomography(opts HomographyOptions, correspondences []Correspondence) (HomographyResult, bool) {
 	n := len(correspondences)
 	if n < hSize {
-		return RANSACResult{}, false
+		return HomographyResult{}, false
 	}
 
 	if opts.Iterations <= 0 || opts.ReprojectionThreshold <= 0 {
-		return RANSACResult{}, false
+		return HomographyResult{}, false
 	}
 
 	var bestHomography Homography
@@ -96,10 +96,10 @@ func NewRANSAC(opts RANSACOptions, correspondences []Correspondence) (RANSACResu
 	}
 
 	if len(bestInliers) < minInliers {
-		return RANSACResult{}, false
+		return HomographyResult{}, false
 	}
 
-	return RANSACResult{
+	return HomographyResult{
 		Homography: bestHomography,
 		Inliers:    bestInliers,
 		MeanError:  math.Sqrt(bestTotalError / float64(len(bestInliers))),
@@ -444,11 +444,11 @@ func findInliers(correspondences []Correspondence, homography Homography, thresh
 
 		dx := projected.X - correspondence.Dst.X
 		dy := projected.Y - correspondence.Dst.Y
-		errorSquared := dx*dx + dy*dy
+		errSqrt := dx*dx + dy*dy
 
-		if errorSquared <= threshold {
+		if errSqrt <= threshold {
 			inliers = append(inliers, i)
-			totalError += errorSquared
+			totalError += errSqrt
 		}
 	}
 

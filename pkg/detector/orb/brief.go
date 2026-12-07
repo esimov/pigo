@@ -167,8 +167,8 @@ func MatchDescriptors(query, train []Descriptor, maxDist int) []Match {
 	return matches
 }
 
-// CrossCheckMatches cross checks a feature pair and filter out those which are not identical.
-func CrossCheckMatches(forward, reverse []Match) []Match {
+// CrossCheckMatch cross checks a feature pair and filter out those which are not identical.
+func CrossCheckMatch(forward, reverse []Match) []Match {
 	reverseMap := make(map[int]int, len(reverse))
 
 	for _, match := range reverse {
