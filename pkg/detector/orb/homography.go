@@ -79,17 +79,17 @@ func ComputeHomography(opts HomographyOptions, correspondences []Correspondence)
 		}
 
 		// 3. Fit candidate Homography from the 4 pairs
-		homography, ok := computeHomography(sample[:])
+		h, ok := computeHomography(sample[:])
 		if !ok {
 			continue
 		}
 
-		inliers, totalError := findInliers(correspondences, homography, opts.ReprojectionThreshold)
+		inliers, totalError := h.findInliers(correspondences, opts.ReprojectionThreshold)
 
 		if len(inliers) > len(bestInliers) ||
 			(len(inliers) == len(bestInliers) && totalError < bestTotalError) {
 
-			bestHomography = homography
+			bestHomography = h
 			bestInliers = append(bestInliers[:0], inliers...)
 			bestTotalError = totalError
 		}
@@ -128,6 +128,7 @@ func (h Homography) Transform(p Point) (Point, bool) {
 	return projected, h.isFinite()
 }
 
+// isFinite checks for infinity homography matrix values.
 func (h Homography) isFinite() bool {
 	for row := range h {
 		for _, value := range h[row] {
@@ -138,6 +139,84 @@ func (h Homography) isFinite() bool {
 	}
 
 	return true
+}
+
+// hormalize normalizes the homography matrix.
+func (h Homography) hormalize() (Homography, bool) {
+	scale := h[2][2]
+
+	if math.Abs(scale) < numericalEpsilon {
+		return Homography{}, false
+	}
+
+	for row := range 3 {
+		for col := range 3 {
+			h[row][col] /= scale
+		}
+	}
+
+	return h, h.isFinite()
+}
+
+// findInliers returns correspondence indices whose squared re-projection error is within the configured threshold.
+func (h Homography) findInliers(correspondences []Correspondence, threshold float64) ([]int, float64) {
+	inliers := make([]int, 0, len(correspondences))
+	totalError := 0.0
+
+	for i, correspondence := range correspondences {
+		projected, ok := h.Transform(correspondence.Src)
+		if !ok {
+			continue
+		}
+
+		dx := projected.X - correspondence.Dst.X
+		dy := projected.Y - correspondence.Dst.Y
+		errSqrt := dx*dx + dy*dy
+
+		if errSqrt <= threshold {
+			inliers = append(inliers, i)
+			totalError += errSqrt
+		}
+	}
+
+	return inliers, totalError
+}
+
+// inverse transforms the linear system homography results back to the original coordinates.
+// This operation is required, because we opted to normalize the original coordinate points,
+// using the Hartley normalization method. If we haven't done this, the system would certainly
+// contain values with very different magnitudes.
+func (h Homography) inverse() Homography {
+	det :=
+		h[0][0]*(h[1][1]*h[2][2]-h[1][2]*h[2][1]) -
+			h[0][1]*(h[1][0]*h[2][2]-h[1][2]*h[2][0]) +
+			h[0][2]*(h[1][0]*h[2][1]-h[1][1]*h[2][0])
+
+	if math.Abs(det) < numericalEpsilon {
+		return Homography{}
+	}
+
+	invDet := 1.0 / det
+
+	inv := Homography{
+		{
+			(h[1][1]*h[2][2] - h[1][2]*h[2][1]) * invDet,
+			(h[0][2]*h[2][1] - h[0][1]*h[2][2]) * invDet,
+			(h[0][1]*h[1][2] - h[0][2]*h[1][1]) * invDet,
+		},
+		{
+			(h[1][2]*h[2][0] - h[1][0]*h[2][2]) * invDet,
+			(h[0][0]*h[2][2] - h[0][2]*h[2][0]) * invDet,
+			(h[0][2]*h[1][0] - h[0][0]*h[1][2]) * invDet,
+		},
+		{
+			(h[1][0]*h[2][1] - h[1][1]*h[2][0]) * invDet,
+			(h[0][1]*h[2][0] - h[0][0]*h[2][1]) * invDet,
+			(h[0][0]*h[1][1] - h[0][1]*h[1][0]) * invDet,
+		},
+	}
+
+	return inv
 }
 
 // sampleFourDistinct selects four distinct correspondence indices
@@ -207,6 +286,8 @@ func pointsDegenerate(points [hSize]Point) bool {
 	return false
 }
 
+// computeHomography computes the homography matrix based on the correspondence keypoints, by solving
+// all the unknown values of the homography matrix, using the Gauss-Jordan elimination method.
 func computeHomography(points []Correspondence) (Homography, bool) {
 	n := len(points)
 
@@ -266,9 +347,14 @@ func computeHomography(points []Correspondence) (Homography, bool) {
 		{hVec[6], hVec[7], 1},
 	}
 
-	h := matMul3x3(inverseHomography(tDst), matMul3x3(hNorm, tSrc))
+	hDst := matMul3x3(Homography{
+		{1, 0, 0},
+		{0, 1, 0},
+		{0, 0, 1},
+	}, tDst)
+	h := matMul3x3(hDst.inverse(), matMul3x3(hNorm, tSrc))
 
-	return normalizeHomography(h)
+	return h.hormalize()
 }
 
 // normalizePoints reduces the huge variations of correspondence points
@@ -363,43 +449,6 @@ func solveLinearSystem(ata [8][8]float64, atb [8]float64) ([8]float64, bool) {
 	return atb, true
 }
 
-// inverseHomography transforms the linear system homography results back to the original coordinates.
-// This operation is required, because we opted to normalize the original coordinate points,
-// using the Hartley normalization method. If we haven't done this, the system would certainly
-// contain values with very different magnitudes.
-func inverseHomography(h Homography) Homography {
-	det :=
-		h[0][0]*(h[1][1]*h[2][2]-h[1][2]*h[2][1]) -
-			h[0][1]*(h[1][0]*h[2][2]-h[1][2]*h[2][0]) +
-			h[0][2]*(h[1][0]*h[2][1]-h[1][1]*h[2][0])
-
-	if math.Abs(det) < numericalEpsilon {
-		return Homography{}
-	}
-
-	invDet := 1.0 / det
-
-	inv := Homography{
-		{
-			(h[1][1]*h[2][2] - h[1][2]*h[2][1]) * invDet,
-			(h[0][2]*h[2][1] - h[0][1]*h[2][2]) * invDet,
-			(h[0][1]*h[1][2] - h[0][2]*h[1][1]) * invDet,
-		},
-		{
-			(h[1][2]*h[2][0] - h[1][0]*h[2][2]) * invDet,
-			(h[0][0]*h[2][2] - h[0][2]*h[2][0]) * invDet,
-			(h[0][2]*h[1][0] - h[0][0]*h[1][2]) * invDet,
-		},
-		{
-			(h[1][0]*h[2][1] - h[1][1]*h[2][0]) * invDet,
-			(h[0][1]*h[2][0] - h[0][0]*h[2][1]) * invDet,
-			(h[0][0]*h[1][1] - h[0][1]*h[1][0]) * invDet,
-		},
-	}
-
-	return inv
-}
-
 func matMul3x3(ata, atb Homography) Homography {
 	var h Homography
 
@@ -412,45 +461,4 @@ func matMul3x3(ata, atb Homography) Homography {
 	}
 
 	return h
-}
-
-func normalizeHomography(h Homography) (Homography, bool) {
-	scale := h[2][2]
-
-	if math.Abs(scale) < numericalEpsilon {
-		return Homography{}, false
-	}
-
-	for row := range 3 {
-		for col := range 3 {
-			h[row][col] /= scale
-		}
-	}
-
-	return h, h.isFinite()
-}
-
-// findInliers returns correspondence indices whose squared reprojection error
-// is within the configured threshold.
-func findInliers(correspondences []Correspondence, homography Homography, threshold float64) ([]int, float64) {
-	inliers := make([]int, 0, len(correspondences))
-	totalError := 0.0
-
-	for i, correspondence := range correspondences {
-		projected, ok := homography.Transform(correspondence.Src)
-		if !ok {
-			continue
-		}
-
-		dx := projected.X - correspondence.Dst.X
-		dy := projected.Y - correspondence.Dst.Y
-		errSqrt := dx*dx + dy*dy
-
-		if errSqrt <= threshold {
-			inliers = append(inliers, i)
-			totalError += errSqrt
-		}
-	}
-
-	return inliers, totalError
 }
