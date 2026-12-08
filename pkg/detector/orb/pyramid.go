@@ -20,8 +20,7 @@ type Pyramid struct {
 // It collects and stack up the provided source image at different resolutions.
 // For better estimation and efficiency the image is converted to grayscale mode.
 func (f *FAST) BuildPyramid(src *image.Gray) (*Pyramid, error) {
-	bounds := src.Bounds()
-	if src == nil || bounds.Dx() <= 0 || bounds.Dy() <= 0 {
+	if src == nil || src.Bounds().Dx() <= 0 || src.Bounds().Dy() <= 0 {
 		return nil, errors.New("ORB: invalid image")
 	}
 	if f.options.PyramidLevels <= 0 {
@@ -31,6 +30,7 @@ func (f *FAST) BuildPyramid(src *image.Gray) (*Pyramid, error) {
 		return nil, errors.New("ORB: scale factor must be greater than one")
 	}
 
+	bounds := src.Bounds()
 	srcW, srcH := bounds.Dx(), bounds.Dy()
 	pyramidLevel := make([]PyramidLevel, 0, f.options.PyramidLevels)
 

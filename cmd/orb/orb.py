@@ -22,7 +22,6 @@ H, mask = cv2.findHomography(src, dst, cv2.RANSAC, 5.0)
 inliers = int(mask.sum()) if mask is not None else 0
 toc = time.time()
 
-
 print(f"H: {H}")
 print(f"keypoints: {len(kp1)} / {len(kp2)}")
 print(f"matches after ratio 0.75: {len(good)}")
