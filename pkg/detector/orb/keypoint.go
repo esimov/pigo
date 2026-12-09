@@ -5,6 +5,8 @@ import (
 	"sort"
 )
 
+// Keypoint holds all the relevant information about a detected
+// feature point, meant to be analyzed later by the BRIEF descriptor.
 type Keypoint struct {
 	X     int
 	Y     int
