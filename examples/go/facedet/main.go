@@ -14,7 +14,7 @@ import (
 	"gioui.org/op/paint"
 	"gioui.org/unit"
 	"gioui.org/widget"
-	demo "github.com/esimov/pigo/demos/native"
+	ini "github.com/esimov/pigo/examples/go"
 	pigo "github.com/esimov/pigo/pkg"
 	"github.com/fogleman/gg"
 	"github.com/pion/mediadevices"
@@ -29,23 +29,12 @@ const (
 )
 
 var (
-	c     *demo.Constructor
+	c     *ini.Constructor
 	media video.Reader
 )
 
 func main() {
-	var err error
-
-	faceClassifier := pigo.UnpackCascade()
-	puplocCascade, err := pigo.UnpackPlc()
-	if err != nil {
-		log.Fatalf("failed to unpack the puploc cascade file: %v", err)
-	}
-
-	flpcs, err := pigo.ReadFlpCascadeDir()
-	if err != nil {
-		log.Fatalf("failed to unpack the facial landmark cascade files: %v", err)
-	}
+	classifier := pigo.UnpackCascade()
 
 	mediaStream, err := mediadevices.GetUserMedia(mediadevices.MediaStreamConstraints{
 		Video: func(c *mediadevices.MediaTrackConstraints) {
@@ -58,7 +47,7 @@ func main() {
 	}
 
 	imgCtx := gg.NewContext(windowWidth, windowHeight)
-	c, err = demo.NewConstructor(imgCtx, faceClassifier, puplocCascade, flpcs, demo.WithLandmarkDetection())
+	c, err = ini.NewConstructor(imgCtx, classifier, nil, nil)
 	if err != nil {
 		log.Fatalf("failed to instantiate constructor: %v", err)
 	}
@@ -72,7 +61,7 @@ func main() {
 	go func() {
 		w := new(app.Window)
 		w.Option(
-			app.Title("PIGO - Landmark points detection"),
+			app.Title("PIGO - Face detection demo"),
 			app.Size(unit.Dp(windowWidth), unit.Dp(windowHeight)),
 		)
 
@@ -135,27 +124,18 @@ func run(w *app.Window) error {
 			)
 
 			for {
-				event, ok := gtx.Event(
-					key.Filter{Name: key.NameEscape},
-					key.Filter{Name: key.Name("S")},
-					key.Filter{Name: key.Name("L")},
-				)
+				event, ok := gtx.Event(key.Filter{
+					Name: key.NameEscape,
+				})
 				if !ok {
 					break
 				}
-
 				switch event := event.(type) {
 				case key.Event:
-					if event.State == key.Press {
-						switch event.Name {
-						case key.NameEscape:
-							w.Perform(system.ActionClose)
-							return nil
-						case key.Name("S"):
-							c.ShowPupilDet = !c.ShowPupilDet
-						case key.Name("L"):
-							c.ShowLandmarkDet = !c.ShowLandmarkDet
-						}
+					switch event.Name {
+					case key.NameEscape:
+						w.Perform(system.ActionClose)
+						return nil
 					}
 				}
 			}

@@ -130,7 +130,7 @@ func drawMatches(
 		drawCircle(canvas, image.Pt(t.X+offset, t.Y), 4, color)
 	}
 
-	projected, err := transformCorners(h, queryImg, offset)
+	projected, err := transformCorners(h, queryImg)
 	if err != nil {
 		return fmt.Errorf("corner transformation error: %w", err)
 	}
@@ -176,7 +176,7 @@ func normalizeHomography(h orb.Homography) (orb.Homography, bool) {
 	return out, true
 }
 
-func transformCorners(h orb.Homography, queryImg image.Image, offset int) ([]image.Point, error) {
+func transformCorners(h orb.Homography, queryImg image.Image) ([]image.Point, error) {
 	width, height := queryImg.Bounds().Dx(), queryImg.Bounds().Dy()
 
 	// Project the four corners of the query image
@@ -193,7 +193,7 @@ func transformCorners(h orb.Homography, queryImg image.Image, offset int) ([]ima
 		if !ok {
 			return nil, fmt.Errorf("corner %d projected to infinity", i)
 		}
-		projected[i] = image.Pt(int(math.Round(p.X))+offset, int(math.Round(p.Y)))
+		projected[i] = image.Pt(int(math.Round(p.X))+queryImg.Bounds().Dx(), int(math.Round(p.Y)))
 	}
 
 	return projected, nil

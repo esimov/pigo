@@ -127,18 +127,18 @@ func gaussianBlurGray(src *image.Gray) *image.Gray {
 	bounds := src.Bounds()
 	width, height := bounds.Dx(), bounds.Dy()
 
-	temp := make([]float64, width*height)
+	temp := make([]float32, width*height)
 	dst := image.NewGray(image.Rect(0, 0, width, height))
-	kernel := [5]float64{1, 4, 6, 4, 1}
+	kernel := [5]float32{1, 4, 6, 4, 1}
 
 	// Horizontal pass
 	for y := 0; y < height; y++ {
 		row := y * src.Stride
 		for x := 0; x < width; x++ {
-			var sum float64
+			var sum float32
 			for k := -2; k <= 2; k++ {
 				sx := clampInt(x+k, 0, width-1)
-				sum += float64(src.Pix[row+sx]) * kernel[k+2]
+				sum += float32(src.Pix[row+sx]) * kernel[k+2]
 			}
 			temp[y*width+x] = sum / 16.0
 		}
@@ -148,12 +148,12 @@ func gaussianBlurGray(src *image.Gray) *image.Gray {
 	for y := 0; y < height; y++ {
 		dstRow := y * dst.Stride
 		for x := 0; x < width; x++ {
-			var sum float64
+			var sum float32
 			for k := -2; k <= 2; k++ {
 				sy := clampInt(y+k, 0, height-1)
 				sum += temp[sy*width+x] * kernel[k+2]
 			}
-			dst.Pix[dstRow+x] = uint8(math.Round(sum / 16.0))
+			dst.Pix[dstRow+x] = uint8(math.Round(float64(sum) / 16.0))
 		}
 	}
 

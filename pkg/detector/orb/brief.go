@@ -6,6 +6,8 @@ import (
 )
 
 const (
+	nBins            = 30
+	binSize          = 2 * math.Pi / nBins // 12 degrees
 	descriptorLength = 256
 	patchRadius      = 15
 )
