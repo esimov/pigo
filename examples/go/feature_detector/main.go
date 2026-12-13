@@ -243,6 +243,9 @@ func run(w *app.Window) error {
 
 								paint.FillShape(gtx.Ops, color,
 									clip.Outline{Path: path.End()}.Op())
+
+								drawCircle(gtx, p1, 5, 2, color)
+								drawCircle(gtx, p2, 5, 2, color)
 							}
 
 							corners, err := projectCorners(result.Homography, queryImg)
@@ -317,7 +320,7 @@ func computeHomography(fast *orb.FAST, queryImg, trainImg *image.Gray) (*orb.Hom
 	result, ok := orb.ComputeHomography(
 		orb.HomographyOptions{
 			Iterations:            500,
-			ReprojectionThreshold: 2.0,
+			ReprojectionThreshold: 5.0,
 			MinInliers:            5,
 		},
 		correspondences,
@@ -425,14 +428,30 @@ func matchColorFromIndex(idx int) color.NRGBA {
 }
 
 // drawLine draws a normalized clip path segment from pointA to pointB.
-func drawLine(p *clip.Path, a, b f32.Point, w float32) {
-	n := normal(a, b, w)
+func drawLine(p *clip.Path, p1, p2 f32.Point, width float32) {
+	n := normal(p1, p2, width)
 
-	p.MoveTo(a.Add(n))
-	p.LineTo(b.Add(n))
-	p.LineTo(b.Sub(n))
-	p.LineTo(a.Sub(n))
+	p.MoveTo(p1.Add(n))
+	p.LineTo(p2.Add(n))
+	p.LineTo(p2.Sub(n))
+	p.LineTo(p1.Sub(n))
 	p.Close()
+}
+
+func drawCircle(ctx layout.Context, pt f32.Point, radius int, strokeWidth float32, color color.NRGBA) {
+	circle := clip.Ellipse{
+		Min: image.Pt(pt.Round().X-radius, pt.Round().Y-radius),
+		Max: image.Pt(pt.Round().X+radius, pt.Round().Y+radius),
+	}.Path(ctx.Ops)
+
+	stroke := clip.Stroke{
+		Path:  circle,
+		Width: strokeWidth,
+	}.Op()
+
+	defer stroke.Push(ctx.Ops).Pop()
+	paint.ColorOp{Color: color}.Add(ctx.Ops)
+	paint.PaintOp{}.Add(ctx.Ops)
 }
 
 // Calculate the scaled normal vector.
