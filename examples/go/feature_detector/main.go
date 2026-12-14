@@ -40,8 +40,8 @@ import (
 const (
 	windowWidth  = 1280
 	windowHeight = 720
-	frameWidth   = 720
-	frameHeight  = 405
+	frameWidth   = 1024
+	frameHeight  = 576
 )
 
 var (
@@ -56,7 +56,7 @@ var (
 )
 
 func main() {
-	var source = flag.String("source", "", "Source image")
+	var source = flag.String("src", "", "Source image")
 
 	log.SetFlags(0)
 	flag.Usage = func() {
@@ -65,7 +65,7 @@ func main() {
 	flag.Parse()
 
 	if len(*source) == 0 {
-		log.Fatal("Usage: go run main.go -source src.jpg")
+		log.Fatal("Usage: go run main.go -src <source_img>")
 	}
 
 	src, err := readImage(*source)
@@ -185,6 +185,19 @@ func run(w *app.Window) error {
 						Axis: layout.Horizontal,
 					}.Layout(gtx,
 						layout.Rigid(func(gtx layout.Context) layout.Dimensions {
+							paint.FillShape(gtx.Ops, color.NRGBA{A: 255}, clip.Rect{
+								Max: image.Point{gtx.Constraints.Max.X, gtx.Constraints.Max.Y},
+							}.Op())
+							paint.FillShape(gtx.Ops, color.NRGBA{R: 255, G: 255, B: 255, A: 127},
+								clip.Stroke{
+									Path: clip.Rect{Max: image.Point{
+										X: srcImg.Size().X,
+										Y: srcImg.Size().Y,
+									}}.Path(),
+									Width: 0.5,
+								}.Op(),
+							)
+
 							return widget.Image{
 								Src: srcImg,
 								Fit: widget.Unscaled,
@@ -253,21 +266,22 @@ func run(w *app.Window) error {
 								fmt.Errorf("failed projecting query image corners: %w", err)
 							}
 
-							// Transform train point into the covered capture coordinate system
+							path.Begin(gtx.Ops)
+
+							// Transform the train points into the captured image coordinate system
 							points := make([]f32.Point, 4)
 							for i := range corners {
-								points[i] = f32.Pt(
+								p1 := f32.Pt(
 									float32(corners[i].X)*scale+offset.X+leftOffset,
 									float32(corners[i].Y)*scale+offset.Y,
 								)
+								p2 := f32.Pt(
+									float32(corners[(i+1)%len(points)].X)*scale+offset.X+leftOffset,
+									float32(corners[(i+1)%len(points)].Y)*scale+offset.Y,
+								)
+
+								drawLine(&path, p1, p2, 1.5)
 							}
-
-							path.Begin(gtx.Ops)
-
-							drawLine(&path, points[0], points[1], 1.5)
-							drawLine(&path, points[1], points[2], 1.5)
-							drawLine(&path, points[2], points[3], 1.5)
-							drawLine(&path, points[0], points[3], 1.5)
 
 							paint.FillShape(gtx.Ops, color.NRGBA{G: 255, A: 255},
 								clip.Outline{Path: path.End()}.Op())
@@ -278,18 +292,23 @@ func run(w *app.Window) error {
 			)
 
 			for {
-				event, ok := gtx.Event(key.Filter{
-					Name: key.NameEscape,
-				})
+				event, ok := gtx.Event(
+					key.Filter{Name: key.NameEscape},
+					key.Filter{Name: key.Name("S")},
+				)
 				if !ok {
 					break
 				}
 				switch event := event.(type) {
 				case key.Event:
-					switch event.Name {
-					case key.NameEscape:
-						w.Perform(system.ActionClose)
-						return nil
+					if event.State == key.Press {
+						switch event.Name {
+						case key.NameEscape:
+							w.Perform(system.ActionClose)
+							return nil
+						case key.Name("S"):
+							c.ShowFaceDet = !c.ShowFaceDet
+						}
 					}
 				}
 			}

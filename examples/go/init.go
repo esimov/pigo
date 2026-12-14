@@ -27,6 +27,7 @@ type Constructor struct {
 	flpcs           map[string][]*pigo.FlpCascade
 	imgParams       *pigo.ImageParams
 	detectedFaces   []*faceTracker
+	ShowFaceDet     bool
 	ShowPupilDet    bool
 	ShowLandmarkDet bool
 }
@@ -53,20 +54,21 @@ func NewConstructor(
 	flpcs map[string][]*pigo.FlpCascade,
 	opts ...DetectionOptions,
 ) (*Constructor, error) {
-	constructor := &Constructor{
-		ImgCtx:     imgCtx,
-		classifier: faceClassifier,
-		puploc:     puplocCascade,
-		flpcs:      flpcs,
+	c := &Constructor{
+		ImgCtx:      imgCtx,
+		classifier:  faceClassifier,
+		puploc:      puplocCascade,
+		flpcs:       flpcs,
+		ShowFaceDet: true,
 	}
 
 	for _, opt := range opts {
-		if err := opt(constructor); err != nil {
+		if err := opt(c); err != nil {
 			return nil, fmt.Errorf("failed to apply the constructor options: %w", err)
 		}
 	}
 
-	return constructor, nil
+	return c, nil
 }
 
 // WithPupilDetection instantiates the constructor with pupil detection enabled.
@@ -151,6 +153,10 @@ func (c *Constructor) DetectAndDraw(frame *image.YCbCr) {
 					break
 				}
 			}
+		}
+
+		if !c.ShowFaceDet {
+			continue
 		}
 
 		stabilizeFace(face, det)

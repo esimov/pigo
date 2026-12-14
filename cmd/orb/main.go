@@ -193,7 +193,7 @@ func transformCorners(h orb.Homography, queryImg image.Image) ([]image.Point, er
 		if !ok {
 			return nil, fmt.Errorf("corner %d projected to infinity", i)
 		}
-		projected[i] = image.Pt(int(math.Round(p.X))+queryImg.Bounds().Dx(), int(math.Round(p.Y)))
+		projected[i] = image.Pt(int(math.Round(p.X))+width, int(math.Round(p.Y)))
 	}
 
 	return projected, nil
