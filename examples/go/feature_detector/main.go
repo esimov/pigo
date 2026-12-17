@@ -14,18 +14,20 @@ import (
 	"path/filepath"
 	"slices"
 	"strings"
-	"time"
 
 	"gioui.org/app"
 	"gioui.org/f32"
+	"gioui.org/font/gofont"
 	"gioui.org/io/key"
 	"gioui.org/io/system"
 	"gioui.org/layout"
 	"gioui.org/op"
 	"gioui.org/op/clip"
 	"gioui.org/op/paint"
+	"gioui.org/text"
 	"gioui.org/unit"
 	"gioui.org/widget"
+	"gioui.org/widget/material"
 	ini "github.com/esimov/pigo/examples/go"
 	pigo "github.com/esimov/pigo/pkg"
 	"github.com/esimov/pigo/pkg/detector/orb"
@@ -53,6 +55,7 @@ var (
 	queryFAST *orb.FAST
 	trainFAST *orb.FAST
 	srcImg    paint.ImageOp
+	accuracy  float64
 )
 
 func main() {
@@ -114,7 +117,7 @@ func main() {
 	go func() {
 		w := new(app.Window)
 		w.Option(
-			app.Title("DEMO - ORB feature description"),
+			app.Title("DEMO - ORB feature detection & description"),
 			app.Size(unit.Dp(windowWidth), unit.Dp(windowHeight)),
 			app.MinSize(unit.Dp(windowWidth), unit.Dp(windowHeight)),
 			app.MaxSize(unit.Dp(windowWidth), unit.Dp(windowHeight)),
@@ -136,11 +139,16 @@ func main() {
 func run(w *app.Window) error {
 	var ops op.Ops
 
+	th := material.NewTheme()
+	th.Shaper = text.NewShaper(
+		text.WithCollection(gofont.Collection()))
+
 	for {
 		switch e := w.Event().(type) {
 		case app.DestroyEvent:
 			return e.Err
 		case app.FrameEvent:
+			accuracy = 0
 			var result *orb.HomographyResult
 			var matches []orb.Match
 
@@ -166,11 +174,11 @@ func run(w *app.Window) error {
 				trainImg = image.NewGray(ctxImg.Bounds())
 				draw.Draw(trainImg, trainImg.Bounds(), ctxImg, ctxImg.Bounds().Min, draw.Src)
 
-				now := time.Now()
+				// now := time.Now()
 				result, matches = computeHomography(fast, queryImg, trainImg)
 
-				duration := time.Since(now)
-				fmt.Println(duration.Seconds(), result)
+				// duration := time.Since(now)
+				// fmt.Println(duration.Seconds(), result)
 
 				c.ImgCtx.Pop()
 			}
@@ -263,7 +271,7 @@ func run(w *app.Window) error {
 
 							corners, err := projectCorners(result.Homography, queryImg)
 							if err != nil {
-								fmt.Errorf("failed projecting query image corners: %w", err)
+								fmt.Printf("failed projecting the query image corners: %v", err)
 							}
 
 							path.Begin(gtx.Ops)
@@ -287,6 +295,21 @@ func run(w *app.Window) error {
 								clip.Outline{Path: path.End()}.Op())
 						}
 					}
+
+					if len(result.Inliers) > 0 && len(matches) > 0 {
+						inliers := len(result.Inliers)
+						totalMatches := len(matches)
+						accuracy = float64(inliers) / float64(totalMatches) * 100
+
+						op.Offset(image.Pt(srcImg.Size().X+20, 20)).Add(gtx.Ops)
+						layout.E.Layout(gtx, func(gtx layout.Context) layout.Dimensions {
+							m := material.Label(th, unit.Sp(22), fmt.Sprintf("Match percentage: %.2f%%", accuracy))
+							m.Color = color.NRGBA{R: 255, G: 255, B: 255, A: 255}
+
+							return m.Layout(gtx)
+						})
+					}
+
 					return layout.Dimensions{Size: gtx.Constraints.Max}
 				}),
 			)
@@ -443,6 +466,7 @@ func matchColorFromIndex(idx int) color.NRGBA {
 		g += 100
 		b += 100
 	}
+
 	return color.NRGBA{r, g, b, 255}
 }
 
