@@ -8,7 +8,7 @@
 
 Pigo is a **native computer vision library** featuring face detection, pupil/eyes localization, facial landmark points detection. The implementation is based on the **[Pixel Intensity Comparison-based Object detection](https://arxiv.org/pdf/1305.4537.pdf)** paper.
 
-Starting from v1.6.0 the library has been enhanced with object recognition capabilities also, using [ORB](https://www.researchgate.net/publication/221111151_ORB_an_efficient_alternative_to_SIFT_or_SURF) as base method for the implementation. Why ORB? Because compared to other feature detectors and descriptors, like SIFT, SURF or FAST, it's not patented, it's fast, robust and scale and rotation invariant.
+Starting from **v1.6.0** the library has been enhanced with **object recognition** capabilities, using [ORB](https://www.researchgate.net/publication/221111151_ORB_an_efficient_alternative_to_SIFT_or_SURF) as base method for the implementation. Why ORB? Because unlike **SIFT**, **SURF** or **FAST** **ORB** is not atented, it's fast, robust and scale and rotation invariant.
 
 | Rectangle face marker | Circle face marker
 |:--:|:--:
@@ -66,7 +66,9 @@ For more details check this subpage: https://github.com/esimov/pigo/tree/master/
 ## Object recognition 🎉
 Starting from v1.6.0 the library became a full fledged computer vision library, supporting one of the key requirements of any computer vision library, such as object recognition or structure from motion. The Go implementation of the ORB method is roughly 2.5x faster than the OpenCV2 based ORB detector (taken into account the minimal differences between the detected results). You can check out the comparison between the native Go and Python examples from the [cmd/orb](https://github.com/esimov/pigo/tree/master/cmd/orb) directory.
 
-![ORB_result](image.png)
+![ORB_result](https://github.com/user-attachments/assets/02148ece-770f-42a0-8d84-002f86002224)
+
+---
 
 ### Results:
 
