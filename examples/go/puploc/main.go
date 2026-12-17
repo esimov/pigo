@@ -14,7 +14,7 @@ import (
 	"gioui.org/op/paint"
 	"gioui.org/unit"
 	"gioui.org/widget"
-	demo "github.com/esimov/pigo/demos/native"
+	ini "github.com/esimov/pigo/examples/go"
 	pigo "github.com/esimov/pigo/pkg"
 	"github.com/fogleman/gg"
 	"github.com/pion/mediadevices"
@@ -29,7 +29,7 @@ const (
 )
 
 var (
-	c     *demo.Constructor
+	c     *ini.Constructor
 	media video.Reader
 )
 
@@ -51,7 +51,7 @@ func main() {
 	}
 
 	imgCtx := gg.NewContext(windowWidth, windowHeight)
-	c, err = demo.NewConstructor(imgCtx, faceClassifier, puplocCascade, nil, demo.WithPupilDetection())
+	c, err = ini.NewConstructor(imgCtx, faceClassifier, puplocCascade, nil, ini.WithPupilDetection())
 	if err != nil {
 		log.Fatalf("failed to instantiate constructor: %v", err)
 	}
