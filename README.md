@@ -3,10 +3,12 @@
 [![Build](https://github.com/esimov/pigo/actions/workflows/build.yml/badge.svg)](https://github.com/esimov/pigo/actions/workflows/build.yml)
 [![go.dev reference](https://img.shields.io/badge/pkg.go.dev-reference-007d9c?logo=go)](https://pkg.go.dev/github.com/esimov/pigo/core)
 [![license](https://img.shields.io/github/license/esimov/pigo)](./LICENSE)
-[![release](https://img.shields.io/badge/release-v1.5.1-blue.svg)](https://github.com/esimov/pigo/releases/tag/v1.5.1)
+[![release](https://img.shields.io/badge/release-v1.6.0-blue.svg)](https://github.com/esimov/pigo/releases/tag/v1.6.0)
 [![pigo](https://snapcraft.io/pigo/badge.svg)](https://snapcraft.io/pigo)
 
-Pigo is a pure Go face detection, pupil/eyes localization and facial landmark points detection library based on the **[Pixel Intensity Comparison-based Object detection](https://arxiv.org/pdf/1305.4537.pdf)** paper.
+Pigo is a **native computer vision library** featuring face detection, pupil/eyes localization, facial landmark points detection. The implementation is based on the **[Pixel Intensity Comparison-based Object detection](https://arxiv.org/pdf/1305.4537.pdf)** paper.
+
+Starting from v1.6.0 the library has been enhanced with object recognition capabilities also, using [ORB](https://www.researchgate.net/publication/221111151_ORB_an_efficient_alternative_to_SIFT_or_SURF) as base method for the implementation. Why ORB? Because compared to other feature detectors and descriptors, like SIFT, SURF or FAST, it's not patented, it's fast, robust and scale and rotation invariant.
 
 | Rectangle face marker | Circle face marker
 |:--:|:--:
@@ -14,6 +16,18 @@ Pigo is a pure Go face detection, pupil/eyes localization and facial landmark po
 
 ## Motivation
 The reason why this library has been developed is because all of the currently existing solutions for face and facial landmark points detections the Go ecosystem are purely bindings, wrappers to other C/C++ libraries like `OpenCV` or `dlib`, but calling a C program through `cgo` introduces unnecessary latencies and produces a significant trade-off in terms of performance. Also, in many cases installing OpenCV on various platforms is cumbersome.
+
+## Native support
+**The library does not require any additional modules or third party applications to be installed**, although in case you you wish to try out the Go native real time webcam [examples](https://github.com/esimov/pigo/tree/master/examples/native) you might need to install a couple of dependencies required by the [Gio](http://gioui.org/) library.
+
+Head over to this section https://gioui.org/#installation and check all the required dependencies by the Gio library.
+
+Another dependency you might need to have it installed is the [Pion](https://github.com/pion/mediadevices) library, which is used solely to access the webcam. For Windows and MacOS all the codecs should be available by default. On Linux based systems you might need to install additional dependencies, but please check the project repository for all the required dependencies.
+
+### Using Pigo as shared library
+The Pigo library can be incorporated into other languages in case C linking is supported by the targeted language. The examples in the [python](https://github.com/esimov/pigo/tree/master/examples/python) folder are proof of concepts of how Pigo can be embedded as a shared object into a Python program.
+
+Head over to this [subtopic](#real-time-face-detection-running-as-a-shared-object) for more details.
 
 ## Key features
 - [x] Does not require OpenCV or any 3rd party modules to be installed
@@ -25,40 +39,20 @@ The reason why this library has been developed is because all of the currently e
 - [x] The cascade files are directly embedded into the generated binary file
 - [x] [Pupils/eyes localization](#pupils--eyes-localization)
 - [x] [Facial landmark points detection](#facial-landmark-points-detection)
-- [x] **[Webassembly support 🎉](#wasm-webassembly-support-)**
-
-### Todo
-- [ ] Object detection and description
-
-## Real time face detection
-
-### Native support
-**The library does not require any additional modules or third party applications to be installed**, although if you you wish to try out the real time native Go webcam [examples](https://github.com/esimov/pigo/tree/master/examples/native) you might need to install a couple of dependencies required by the [Gio](http://gioui.org/) library.
-
-Head over to this section https://gioui.org/#installation to check all the required dependencies.
-
-The [Pion](https://github.com/pion/mediadevices) library is used to access the webcam. For all the required dependencies check the project repository. For Windows and MacOS all the codecs should be available by default. On Linux based systems you might need to install additional dependencies.
-
-### Using Pigo as shared library
-The Pigo library can be incorporated into other languages in case C linking is supported by the targeted language. The examples in the [python](https://github.com/esimov/pigo/tree/master/examples/python) folder are proof of concepts of how Pigo can be embedded as a shared object into a Python program.
-
-Head over to this [subtopic](#real-time-face-detection-running-as-a-shared-object) for more details.
+- [x] **[Webassembly support](#wasm-webassembly-support)**
+- [x] **[Object recognition 🎉](#object-recognition-)**
 
 ## Pupils / eyes localization
-Starting from **v1.2.0** Pigo supports pupils/eyes localization capabilities also. The implementation is based on [Eye pupil localization with an ensemble of randomized trees](https://www.sciencedirect.com/science/article/abs/pii/S0031320313003294).
-
-Check out this real time demo: https://github.com/esimov/pigo/tree/master/examples/puploc
+Starting from **v1.2.0** Pigo supports pupils/eyes localization capabilities also. The implementation is based on [Eye pupil localization with an ensemble of randomized trees](https://www.sciencedirect.com/science/article/abs/pii/S0031320313003294) paper.
 
 ![puploc](https://user-images.githubusercontent.com/883386/62784340-f5b3c100-bac6-11e9-865e-a2b4b9520b08.png)
 
 ## Facial landmark points detection
 **v1.3.0** marks a new milestone in the library evolution, Pigo being able to detect facial landmark points. The implementation is based on [Fast Localization of Facial Landmark Points](https://arxiv.org/pdf/1403.6888.pdf).
 
-Check out this real time demo: https://github.com/esimov/pigo/tree/master/examples/facial_landmark
-
 ![flp_example](https://user-images.githubusercontent.com/883386/66802771-3b0cc880-ef26-11e9-9ee3-7e9e981ef3f7.png)
 
-## WASM (Webassembly) support 🎉
+## WASM (Webassembly) support
 
 Starting from version **v1.4.0** the library has been ported to [**WASM**](http://webassembly.org/). This proves the library's real time face detection capabilities, constantly producing **~60 FPS**.
 
@@ -68,6 +62,26 @@ To run the `wasm` demo select the `wasm` folder and type `make`. This will autom
 For more details check this subpage: https://github.com/esimov/pigo/tree/master/wasm.
 
 **For more awesome WASM demos using the Pigo library check this repo: https://github.com/esimov/pigo-wasm-demos**.
+
+## Object recognition 🎉
+Starting from v1.6.0 the library became a full fledged computer vision library, supporting one of the key requirements of any computer vision library, such as object recognition or structure from motion. The Go implementation of the ORB method is roughly 2.5x faster than the OpenCV2 based ORB detector (taken into account the minimal differences between the detected results). You can check out the comparison between the native Go and Python examples from the [cmd/orb](https://github.com/esimov/pigo/tree/master/cmd/orb) directory.
+
+![ORB_result](image.png)
+
+### Results:
+
+```txt
+Go version                  Python version
+====================        ====================
+Keypoints: 404 / 418        Keypoints: 453 / 500
+Inliers: 22                 Inliers:  23
+Duration: 0.0521001         Duration: 0.1235361
+```
+
+For a real time, webcam based ORB feature detection demo check out the the [feature_detector](https://github.com/esimov/pigo/tree/master/examples/go/feature_detector) folder.
+
+## Real time demos
+I prepared a couple of real time, webcam based demos in the [examples](https://github.com/esimov/pigo/tree/master/examples) folder, both running natively in Go and as shared objects running in Python.
 
 ## Install
 Install Go, set your `GOPATH`, and make sure `$GOPATH/bin` is on your `PATH`.
@@ -139,7 +153,7 @@ Go (Golang) Face detection library.
 
   -angle float
         0.0 is 0 radians and 1.0 is 2*pi radians
-  -flploc
+  -flploc bool
         Activate facial landmark points localization
   -in string
         Source image (default "-")
@@ -147,7 +161,7 @@ Go (Golang) Face detection library.
         Intersection over union (IoU) threshold (default 0.15)
   -json string
         Output the detection points into a json file
-  -mark
+  -mark bool
         Mark detected eyes (default true)
   -marker string
         Detection marker: rect|circle|ellipse (default "rect")
@@ -157,7 +171,7 @@ Go (Golang) Face detection library.
         Minimum size of face (default 20)
   -out string
         Destination image (default "-")
-  -puploc
+  -puploc bool
         Activate pupils/eyes localization
   -scale float
         Scale detection window by percentage (default 1.15)
