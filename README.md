@@ -8,7 +8,7 @@
 
 Pigo is a **native computer vision library** featuring face detection, pupil/eyes localization, facial landmark points detection. The implementation is based on the **[Pixel Intensity Comparison-based Object detection](https://arxiv.org/pdf/1305.4537.pdf)** paper.
 
-Starting from **v1.6.0** the library has been enhanced with **object recognition** capabilities, using [ORB](https://www.researchgate.net/publication/221111151_ORB_an_efficient_alternative_to_SIFT_or_SURF) as base method for the implementation. Why ORB? Because unlike **SIFT**, **SURF** or **FAST** **ORB** is not atented, it's fast, robust and scale and rotation invariant.
+Starting from **v1.6.0** the library has been enhanced with **object recognition** capabilities, using [ORB](https://www.researchgate.net/publication/221111151_ORB_an_efficient_alternative_to_SIFT_or_SURF) as base method for the implementation. Why ORB? Because unlike **SIFT**, **SURF** or **FAST**, **ORB** is not patented, it's fast, robust and scale and rotation invariant.
 
 | Rectangle face marker | Circle face marker
 |:--:|:--:
