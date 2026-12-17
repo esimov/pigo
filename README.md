@@ -80,7 +80,9 @@ Inliers: 22                 Inliers:  23
 Duration: 0.0521001         Duration: 0.1235361
 ```
 
-For a real time, webcam based ORB feature detection demo check out the the [feature_detector](https://github.com/esimov/pigo/tree/master/examples/go/feature_detector) folder.
+https://github.com/user-attachments/assets/6f983d44-b2d0-40a1-a75c-249be73bc45f
+
+For this real time, webcam based feature detection demo check out the the [feature_detector](https://github.com/esimov/pigo/tree/master/examples/go/feature_detector) folder.
 
 ## Real time demos
 I prepared a couple of real time, webcam based demos in the [examples](https://github.com/esimov/pigo/tree/master/examples) folder, both running natively in Go and as shared objects running in Python.
