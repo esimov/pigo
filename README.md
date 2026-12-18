@@ -6,9 +6,7 @@
 [![release](https://img.shields.io/badge/release-v1.6.0-blue.svg)](https://github.com/esimov/pigo/releases/tag/v1.6.0)
 [![pigo](https://snapcraft.io/pigo/badge.svg)](https://snapcraft.io/pigo)
 
-Pigo is a **native computer vision library** featuring face detection, pupil/eyes localization, facial landmark points detection. The implementation is based on the **[Pixel Intensity Comparison-based Object detection](https://arxiv.org/pdf/1305.4537.pdf)** paper.
-
-Starting from **v1.6.0** the library has been enhanced with **object recognition** capabilities, using [ORB](https://www.researchgate.net/publication/221111151_ORB_an_efficient_alternative_to_SIFT_or_SURF) as base method for the implementation. Why ORB? Because unlike **SIFT**, **SURF** or **FAST**, **ORB** is not patented, it's fast, robust and scale and rotation invariant.
+Pigo is a **native computer vision library** featuring object recognition, face detection, pupil/eyes localization and facial landmark points detection. The face detection implementation is based on the **[Pixel Intensity Comparison-based Object detection](https://arxiv.org/pdf/1305.4537.pdf)** paper.
 
 | Rectangle face marker | Circle face marker
 |:--:|:--:
@@ -64,7 +62,7 @@ For more details check this subpage: https://github.com/esimov/pigo/tree/master/
 **For more awesome WASM demos using the Pigo library check this repo: https://github.com/esimov/pigo-wasm-demos**.
 
 ## Object recognition 🎉
-Starting from v1.6.0 the library became a full fledged computer vision library, supporting one of the key requirements of any computer vision library, such as object recognition or structure from motion. The Go implementation of the ORB method is roughly 2.5x faster than the OpenCV2 based ORB detector (taken into account the minimal differences between the detected results). You can check out the comparison between the native Go and Python examples from the [cmd/orb](https://github.com/esimov/pigo/tree/master/cmd/orb) directory.
+Starting from **v1.6.0** the library has been enhanced with **object recognition** capabilities, using [ORB](https://www.researchgate.net/publication/221111151_ORB_an_efficient_alternative_to_SIFT_or_SURF) as base method for the implementation. Why ORB? Because unlike **SIFT**, **SURF** or **FAST**, **ORB** is not patented, it's fast, robust and scale and rotation invariant. This means that Pigo can be considered now a full fledged computer vision library, supporting one of the key requirements of any computer vision application, like object recognition or structure from motion. The Go implementation of the ORB method is roughly 2.5x faster than the OpenCV2 based ORB detector (taken into account the minimal differences between the detected results). You can check out the comparison between the native Go and Python examples from the [cmd/orb](https://github.com/esimov/pigo/tree/master/cmd/orb) directory.
 
 ![ORB_result](https://github.com/user-attachments/assets/02148ece-770f-42a0-8d84-002f86002224)
 
