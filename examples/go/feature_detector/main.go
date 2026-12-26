@@ -40,10 +40,8 @@ import (
 )
 
 const (
-	windowWidth  = 1280
-	windowHeight = 720
-	frameWidth   = 1024
-	frameHeight  = 576
+	windowWidth  = 1024
+	windowHeight = 576
 )
 
 var (
@@ -94,15 +92,15 @@ func main() {
 
 	mediaStream, err := mediadevices.GetUserMedia(mediadevices.MediaStreamConstraints{
 		Video: func(c *mediadevices.MediaTrackConstraints) {
-			c.Width = prop.Int(frameWidth)
-			c.Height = prop.Int(frameHeight)
+			c.Width = prop.Int(windowWidth)
+			c.Height = prop.Int(windowHeight)
 		},
 	})
 	if err != nil {
 		log.Fatalf("failed to detect user media: %v", err)
 	}
 
-	imgCtx := gg.NewContext(frameWidth, frameHeight)
+	imgCtx := gg.NewContext(windowWidth, windowHeight)
 	c, err = ini.NewConstructor(imgCtx, classifier, nil, nil)
 	if err != nil {
 		log.Fatalf("failed to instantiate constructor: %v", err)
@@ -161,8 +159,8 @@ func run(w *app.Window) error {
 			}
 
 			if img, ok := frame.(*image.YCbCr); ok {
-				scaleX := float64(frameWidth) / float64(img.Bounds().Dx())
-				scaleY := float64(frameHeight) / float64(img.Bounds().Dy())
+				scaleX := float64(windowWidth) / float64(img.Bounds().Dx())
+				scaleY := float64(windowHeight) / float64(img.Bounds().Dy())
 
 				c.ImgCtx.Push()
 				c.ImgCtx.Scale(scaleX, scaleY)
@@ -212,10 +210,10 @@ func run(w *app.Window) error {
 							}.Layout(gtx)
 						}),
 						layout.Flexed(1, func(gtx layout.Context) layout.Dimensions {
-							return layout.Center.Layout(gtx, func(gtx layout.Context) layout.Dimensions {
+							return layout.W.Layout(gtx, func(gtx layout.Context) layout.Dimensions {
 								return widget.Image{
 									Src: capture,
-									Fit: widget.Fill,
+									Fit: widget.Unscaled,
 								}.Layout(gtx)
 							})
 						}),
@@ -228,34 +226,14 @@ func run(w *app.Window) error {
 						if _, ok := normalizeHomography(result.Homography); ok {
 							var path clip.Path
 
-							frameSize := capture.Size()
-							widgetSize := f32.Pt(
-								float32(gtx.Constraints.Max.X)-float32(srcImg.Size().X),
-								float32(gtx.Constraints.Max.Y),
-							)
-
-							sx := float32(widgetSize.X) / float32(frameSize.X)
-							sy := float32(widgetSize.Y) / float32(frameSize.Y)
-							scale := min(sx, sy)
-
-							offset := f32.Point{}
-
-							// Center the scaled image.
-							offset.X = (float32(widgetSize.X) - float32(frameSize.X)*scale) / 2
-							offset.Y = (float32(widgetSize.Y) - float32(frameSize.Y)*scale) / 2
-
 							leftOffset := float32(srcImg.Size().X) // width of the query image
 
 							for idx, m := range matches {
 								q := queryFAST.Keypoints[m.QueryIdx]
 								t := trainFAST.Keypoints[m.TrainIdx]
 
-								// Transform train point into the covered capture coordinate system.
-								tx := float32(t.X)*scale + offset.X + leftOffset
-								ty := float32(t.Y)*scale + offset.Y
-
 								p1 := f32.Pt(float32(q.X), float32(q.Y))
-								p2 := f32.Pt(float32(tx), float32(ty))
+								p2 := f32.Pt(float32(t.X)+leftOffset, float32(t.Y))
 
 								path.Begin(gtx.Ops)
 
@@ -280,12 +258,12 @@ func run(w *app.Window) error {
 							points := make([]f32.Point, 4)
 							for i := range corners {
 								p1 := f32.Pt(
-									float32(corners[i].X)*scale+offset.X+leftOffset,
-									float32(corners[i].Y)*scale+offset.Y,
+									float32(corners[i].X)+leftOffset,
+									float32(corners[i].Y),
 								)
 								p2 := f32.Pt(
-									float32(corners[(i+1)%len(points)].X)*scale+offset.X+leftOffset,
-									float32(corners[(i+1)%len(points)].Y)*scale+offset.Y,
+									float32(corners[(i+1)%len(points)].X)+leftOffset,
+									float32(corners[(i+1)%len(points)].Y),
 								)
 
 								drawLine(&path, p1, p2, 1.5)
@@ -507,11 +485,4 @@ func normal(a, b f32.Point, w float32) f32.Point {
 	}
 
 	return dir.Mul(w / float32(d))
-}
-
-func abs(x int) int {
-	if x < 0 {
-		return -x
-	}
-	return x
 }
