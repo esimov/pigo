@@ -6,9 +6,7 @@
 [![release](https://img.shields.io/badge/release-v1.6.0-blue.svg)](https://github.com/esimov/pigo/releases/tag/v1.6.0)
 [![pigo](https://snapcraft.io/pigo/badge.svg)](https://snapcraft.io/pigo)
 
-Pigo is a **native computer vision library** featuring face detection, pupil/eyes localization, facial landmark points detection. The implementation is based on the **[Pixel Intensity Comparison-based Object detection](https://arxiv.org/pdf/1305.4537.pdf)** paper.
-
-Starting from v1.6.0 the library has been enhanced with object recognition capabilities also, using [ORB](https://www.researchgate.net/publication/221111151_ORB_an_efficient_alternative_to_SIFT_or_SURF) as base method for the implementation. Why ORB? Because compared to other feature detectors and descriptors, like SIFT, SURF or FAST, it's not patented, it's fast, robust and scale and rotation invariant.
+Pigo is a **native computer vision library** featuring object recognition, face detection, pupil/eyes localization and facial landmark points detection. The face detection implementation is based on the **[Pixel Intensity Comparison-based Object detection](https://arxiv.org/pdf/1305.4537.pdf)** paper.
 
 | Rectangle face marker | Circle face marker
 |:--:|:--:
@@ -18,20 +16,20 @@ Starting from v1.6.0 the library has been enhanced with object recognition capab
 The reason why this library has been developed is because all of the currently existing solutions for face and facial landmark points detections the Go ecosystem are purely bindings, wrappers to other C/C++ libraries like `OpenCV` or `dlib`, but calling a C program through `cgo` introduces unnecessary latencies and produces a significant trade-off in terms of performance. Also, in many cases installing OpenCV on various platforms is cumbersome.
 
 ## Native support
-**The library does not require any additional modules or third party applications to be installed**, although in case you you wish to try out the Go native real time webcam [examples](https://github.com/esimov/pigo/tree/master/examples/native) you might need to install a couple of dependencies required by the [Gio](http://gioui.org/) library.
+**The library does not require any additional modules or third party applications to be installed**, although in case you you wish to try out the Go native real time webcam [demos](https://github.com/esimov/pigo/tree/master/examples/native) you might need to install a couple of dependencies required by the [Gio](http://gioui.org/) library.
 
-Head over to this section https://gioui.org/#installation and check all the required dependencies by the Gio library.
+Head over to this section https://gioui.org/#installation for more details.
 
-Another dependency you might need to have it installed is the [Pion](https://github.com/pion/mediadevices) library, which is used solely to access the webcam. For Windows and MacOS all the codecs should be available by default. On Linux based systems you might need to install additional dependencies, but please check the project repository for all the required dependencies.
+Another dependency you might need to have it installed is the [Pion](https://github.com/pion/mediadevices) library, which is used solely to access the webcam. For Windows and MacOS all the codecs should be available by default. On Linux based systems you might need to install additional dependencies, but please check the project repository for more info.
 
 ### Using Pigo as shared library
 The Pigo library can be incorporated into other languages in case C linking is supported by the targeted language. The examples in the [python](https://github.com/esimov/pigo/tree/master/examples/python) folder are proof of concepts of how Pigo can be embedded as a shared object into a Python program.
 
-Head over to this [subtopic](#real-time-face-detection-running-as-a-shared-object) for more details.
+Head over to this [subtopic](#running-the-library-as-a-shared-object-sodll) for more details.
 
 ## Key features
 - [x] Does not require OpenCV or any 3rd party modules to be installed
-- [x] [High processing speed](#real-time-face-detection)
+- [x] High processing speed
 - [x] There is no need for image preprocessing prior to detection
 - [x] There is no need for the computation of integral images, image pyramid, HOG pyramid or any other similar data structure
 - [x] The face detection is based on pixel intensity comparison encoded in the binary file tree structure
@@ -64,9 +62,15 @@ For more details check this subpage: https://github.com/esimov/pigo/tree/master/
 **For more awesome WASM demos using the Pigo library check this repo: https://github.com/esimov/pigo-wasm-demos**.
 
 ## Object recognition 🎉
-Starting from v1.6.0 the library became a full fledged computer vision library, supporting one of the key requirements of any computer vision library, such as object recognition or structure from motion. The Go implementation of the ORB method is roughly 2.5x faster than the OpenCV2 based ORB detector (taken into account the minimal differences between the detected results). You can check out the comparison between the native Go and Python examples from the [cmd/orb](https://github.com/esimov/pigo/tree/master/cmd/orb) directory.
+Starting from **v1.6.0** the library has been enhanced with **object recognition** capabilities, using [ORB](https://www.researchgate.net/publication/221111151_ORB_an_efficient_alternative_to_SIFT_or_SURF) as base method for the implementation. Why ORB? Because unlike **SIFT**, **SURF** or **FAST**, **ORB** is not patented, it's fast, robust and scale and rotation invariant. 
 
-![ORB_result](image.png)
+This also means that Pigo can be considered now a full fledged computer vision library, supporting one of the key requirements of any computer vision application, like object recognition or structure from motion. The Go implementation of the ORB method is roughly 2.5x faster than the OpenCV2 based ORB detector (taken into account the minimal differences between the detected results). 
+
+You can check out the comparison between the native Go and Python examples from the [cmd/orb](https://github.com/esimov/pigo/tree/master/cmd/orb) directory.
+
+![ORB_result](https://github.com/user-attachments/assets/02148ece-770f-42a0-8d84-002f86002224)
+
+---
 
 ### Results:
 
@@ -78,7 +82,9 @@ Inliers: 22                 Inliers:  23
 Duration: 0.0521001         Duration: 0.1235361
 ```
 
-For a real time, webcam based ORB feature detection demo check out the the [feature_detector](https://github.com/esimov/pigo/tree/master/examples/go/feature_detector) folder.
+https://github.com/user-attachments/assets/6f983d44-b2d0-40a1-a75c-249be73bc45f
+
+For this real time feature detection demo check out the the [feature_detector](https://github.com/esimov/pigo/tree/master/examples/go/feature_detector) folder.
 
 ## Real time demos
 I prepared a couple of real time, webcam based demos in the [examples](https://github.com/esimov/pigo/tree/master/examples) folder, both running natively in Go and as shared objects running in Python.
