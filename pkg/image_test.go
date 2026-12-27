@@ -9,6 +9,7 @@ import (
 	"path/filepath"
 	"testing"
 
+	pigo "github.com/esimov/pigo/pkg"
 	"github.com/stretchr/testify/assert"
 )
 
@@ -34,6 +35,32 @@ func TestRgbToGrayscale(t *testing.T) {
 			assert.Equal(t, r, g)
 			assert.Equal(t, r, b)
 		}
+	}
+}
+
+func TestConvertSubImage(t *testing.T) {
+	src := image.NewNRGBA(image.Rect(0, 0, 5, 5))
+	src.SetNRGBA(1, 2, color.NRGBA{R: 255, A: 255})
+	src.SetNRGBA(2, 2, color.NRGBA{G: 255, A: 255})
+	src.SetNRGBA(1, 3, color.NRGBA{B: 255, A: 255})
+	src.SetNRGBA(2, 3, color.NRGBA{R: 180})
+	crop := src.SubImage(image.Rect(1, 2, 3, 4))
+
+	dst := pigo.ImgToNRGBA(crop)
+	assert.Equal(t, image.Rect(0, 0, 2, 2), dst.Bounds())
+	assert.Equal(t, []byte{
+		255, 0, 0, 255, 0, 255, 0, 255,
+		0, 0, 255, 255, 180, 0, 0, 0,
+	}, dst.Pix)
+	assert.Equal(t, []byte{76, 150, 29, 0}, pigo.RgbToGrayscale(crop))
+}
+
+func BenchmarkImgToNRGBASubImage(b *testing.B) {
+	src := image.NewNRGBA(image.Rect(0, 0, 640, 480))
+	crop := src.SubImage(image.Rect(20, 20, 532, 276))
+	b.ResetTimer()
+	for i := 0; i < b.N; i++ {
+		pigo.ImgToNRGBA(crop)
 	}
 }
 

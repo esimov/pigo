@@ -58,9 +58,7 @@ func ImgToNRGBA(img image.Image) *image.NRGBA {
 		for dstY := 0; dstY < dstH; dstY++ {
 			di := dst.PixOffset(0, dstY)
 			si := src.PixOffset(srcMinX, srcMinY+dstY)
-			for dstX := 0; dstX < dstW; dstX++ {
-				copy(dst.Pix[di:di+rowSize], src.Pix[si:si+rowSize])
-			}
+			copy(dst.Pix[di:di+rowSize], src.Pix[si:si+rowSize])
 		}
 	case *image.YCbCr:
 		for dstY := 0; dstY < dstH; dstY++ {
@@ -96,12 +94,13 @@ func ImgToNRGBA(img image.Image) *image.NRGBA {
 
 // RgbToGrayscale converts the image to grayscale mode.
 func RgbToGrayscale(src image.Image) []uint8 {
-	width, height := src.Bounds().Dx(), src.Bounds().Dy()
+	bounds := src.Bounds()
+	width, height := bounds.Dx(), bounds.Dy()
 	gray := make([]uint8, width*height)
 
 	for y := 0; y < height; y++ {
 		for x := 0; x < width; x++ {
-			r, g, b, _ := src.At(x, y).RGBA()
+			r, g, b, _ := src.At(bounds.Min.X+x, bounds.Min.Y+y).RGBA()
 			gray[y*width+x] = uint8(
 				(0.299*float64(r) +
 					0.587*float64(g) +
