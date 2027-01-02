@@ -92,21 +92,25 @@ func ImgToNRGBA(img image.Image) *image.NRGBA {
 	return dst
 }
 
-// RgbToGrayscale converts the image to grayscale mode.
-func RgbToGrayscale(src image.Image) []uint8 {
-	bounds := src.Bounds()
+// RgbToGrayscale converts an image to grayscale mode and returns the result as pixel buffer.
+func RgbToGrayscale(img *image.NRGBA) []uint8 {
+	bounds := img.Bounds()
 	width, height := bounds.Dx(), bounds.Dy()
-	gray := make([]uint8, width*height)
+	pixels := make([]uint8, width*height)
+	if len(pixels) == 0 {
+		return pixels
+	}
 
+	// Pix starts at the bounds' minimum; a subimage may retain its parent's stride.
 	for y := 0; y < height; y++ {
-		for x := 0; x < width; x++ {
-			r, g, b, _ := src.At(bounds.Min.X+x, bounds.Min.Y+y).RGBA()
-			gray[y*width+x] = uint8(
-				(0.299*float64(r) +
-					0.587*float64(g) +
-					0.114*float64(b)) / 256,
-			)
+		row := pixels[y*width : (y+1)*width]
+		i := y * img.Stride
+		for x := range row {
+			r, g, b := uint32(img.Pix[i]), uint32(img.Pix[i+1]), uint32(img.Pix[i+2])
+			row[x] = uint8((299*r + 587*g + 114*b) / 1000)
+			i += 4
 		}
 	}
-	return gray
+
+	return pixels
 }

@@ -44,7 +44,7 @@ func TestConvertSubImage(t *testing.T) {
 	src.SetNRGBA(2, 2, color.NRGBA{G: 255, A: 255})
 	src.SetNRGBA(1, 3, color.NRGBA{B: 255, A: 255})
 	src.SetNRGBA(2, 3, color.NRGBA{R: 180})
-	crop := src.SubImage(image.Rect(1, 2, 3, 4))
+	crop := src.SubImage(image.Rect(1, 2, 3, 4)).(*image.NRGBA)
 
 	dst := pigo.ImgToNRGBA(crop)
 	assert.Equal(t, image.Rect(0, 0, 2, 2), dst.Bounds())
@@ -52,15 +52,49 @@ func TestConvertSubImage(t *testing.T) {
 		255, 0, 0, 255, 0, 255, 0, 255,
 		0, 0, 255, 255, 180, 0, 0, 0,
 	}, dst.Pix)
-	assert.Equal(t, []byte{76, 150, 29, 0}, pigo.RgbToGrayscale(crop))
+	// The integer conversion uses raw (non-premultiplied) RGB and ignores alpha.
+	assert.Equal(t, []byte{76, 149, 29, 53}, pigo.RgbToGrayscale(crop))
 }
 
-func BenchmarkImgToNRGBASubImage(b *testing.B) {
-	src := image.NewNRGBA(image.Rect(0, 0, 640, 480))
-	crop := src.SubImage(image.Rect(20, 20, 532, 276))
-	b.ResetTimer()
-	for i := 0; i < b.N; i++ {
-		pigo.ImgToNRGBA(crop)
+func TestRgbToGrayscaleLayouts(t *testing.T) {
+	positive := makeNRGBAImage(image.Rect(0, 0, 5, 5), palette.Plan9)
+	negative := makeNRGBAImage(image.Rect(-4, -3, 3, 4), palette.Plan9)
+	zeroOriginCrop := positive.SubImage(image.Rect(0, 0, 2, 2)).(*image.NRGBA)
+
+	cases := []struct {
+		name string
+		img  *image.NRGBA
+	}{
+		{"compact", positive},
+		{"zero-origin padded", zeroOriginCrop},
+		{"normalized zero-origin padded", pigo.ImgToNRGBA(zeroOriginCrop)},
+		{"nonzero-origin crop", positive.SubImage(image.Rect(1, 2, 3, 4)).(*image.NRGBA)},
+		{"negative-origin crop", negative.SubImage(image.Rect(-3, -2, -1, 1)).(*image.NRGBA)},
+		{"nonzero-origin compact", makeNRGBAImage(image.Rect(1, 1, 3, 3), palette.Plan9)},
+		{"negative-origin compact", makeNRGBAImage(image.Rect(-2, -3, 0, -1), palette.Plan9)},
+		{"empty width", image.NewNRGBA(image.Rect(5, 7, 5, 10))},
+		{"empty height", image.NewNRGBA(image.Rect(4, 6, 7, 6))},
+		{"empty subimage", positive.SubImage(image.Rect(8, 8, 9, 9)).(*image.NRGBA)},
+		{"last column", positive.SubImage(image.Rect(4, 0, 5, 5)).(*image.NRGBA)},
+	}
+
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			bounds := tc.img.Bounds()
+			want := make([]uint8, 0, bounds.Dx()*bounds.Dy())
+			compact := image.NewNRGBA(image.Rect(0, 0, bounds.Dx(), bounds.Dy()))
+			for y := bounds.Min.Y; y < bounds.Max.Y; y++ {
+				for x := bounds.Min.X; x < bounds.Max.X; x++ {
+					c := tc.img.NRGBAAt(x, y)
+					want = append(want, uint8((299*uint32(c.R)+587*uint32(c.G)+114*uint32(c.B))/1000))
+					compact.SetNRGBA(x-bounds.Min.X, y-bounds.Min.Y, c)
+				}
+			}
+			original := append([]uint8{}, tc.img.Pix...)
+			assert.Equal(t, want, pigo.RgbToGrayscale(tc.img))
+			assert.Equal(t, want, pigo.RgbToGrayscale(compact))
+			assert.Equal(t, original, append([]uint8{}, tc.img.Pix...))
+		})
 	}
 }
 
